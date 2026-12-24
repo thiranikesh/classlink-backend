@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import me.thirannikesh.classlink.common.Usernames;
 import me.thirannikesh.classlink.dto.request.account.LoginRequest;
 import me.thirannikesh.classlink.dto.response.account.LoginResponse;
 import me.thirannikesh.classlink.dto.response.account.UserResponse;
@@ -75,7 +76,7 @@ public class AuthServiceImpl implements AuthService {
 
 	@Override
 	public LoginResult login(LoginRequest request) {
-		String username = request.username().trim().toLowerCase(Locale.ROOT);
+		String username = Usernames.normalise(request.username());
 		if (request.instituteCode() == null || request.instituteCode().isBlank()) {
 			return attemptLogin(() -> admins.findForLogin(username), request.password(), null);
 		}

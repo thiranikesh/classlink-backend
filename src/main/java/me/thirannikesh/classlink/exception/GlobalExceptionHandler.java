@@ -3,8 +3,10 @@ package me.thirannikesh.classlink.exception;
 import java.util.List;
 import java.util.UUID;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -31,6 +33,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ClassLinkException.class)
 	ResponseEntity<Object> handleExpected(ClassLinkException ex) {
 		return respond(ex.getStatus(), ex.getCode(), ex.getMessage());
+	}
+
+	@ExceptionHandler(LimitReachedException.class)
+	ResponseEntity<Object> handleLimitReached(LimitReachedException ex) {
+		return ResponseEntity.status(ex.getStatus())
+				.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfter().toSeconds()))
+				.body(problem(ex.getStatus(), ex.getCode(), ex.getMessage()));
+	}
+
+	/** Services check for duplicates first, so this happens only when two people save at once. */
+	@ExceptionHandler(DataIntegrityViolationException.class)
+	ResponseEntity<Object> handleDatabaseRule(DataIntegrityViolationException ex) {
+		if (!(ex.getCause() instanceof ConstraintViolationException)) {
+			// For example a value too long for its column, which is a bug and not a conflict.
+			return handleUnexpected(ex);
+		}
+		log.warn("The database refused a change", ex);
+		return respond(HttpStatus.CONFLICT, "NOT_SAVED", "This conflicts with a record that already exists");
 	}
 
 	@ExceptionHandler(AuthenticationException.class)

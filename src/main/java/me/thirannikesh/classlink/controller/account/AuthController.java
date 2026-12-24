@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import me.thirannikesh.classlink.dto.request.account.LoginRequest;
+import me.thirannikesh.classlink.dto.request.account.PasswordCodeRequest;
+import me.thirannikesh.classlink.dto.request.account.SetPasswordRequest;
 import me.thirannikesh.classlink.dto.response.account.LoginResponse;
 import me.thirannikesh.classlink.dto.response.account.UserResponse;
 import me.thirannikesh.classlink.exception.InvalidTokenException;
@@ -26,6 +28,7 @@ import me.thirannikesh.classlink.security.CurrentUser;
 import me.thirannikesh.classlink.security.JwtProperties;
 import me.thirannikesh.classlink.service.account.AuthService;
 import me.thirannikesh.classlink.service.account.AuthService.LoginResult;
+import me.thirannikesh.classlink.service.account.PasswordService;
 
 @RestController
 @RequestMapping(AuthController.PATH)
@@ -36,6 +39,7 @@ public class AuthController {
 	static final String REFRESH_COOKIE = "classlink_refresh";
 
 	private final AuthService authService;
+	private final PasswordService passwordService;
 	private final JwtProperties jwtProperties;
 	private final CorsProperties corsProperties;
 
@@ -66,6 +70,19 @@ public class AuthController {
 		return ResponseEntity.noContent()
 				.header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO))
 				.build();
+	}
+
+	/** Gives the same answer whether or not the account exists. */
+	@PostMapping("/codes")
+	ResponseEntity<Void> requestCode(@Valid @RequestBody PasswordCodeRequest request) {
+		passwordService.requestCode(request);
+		return ResponseEntity.noContent().build();
+	}
+
+	@PostMapping("/password")
+	ResponseEntity<Void> setPassword(@Valid @RequestBody SetPasswordRequest request) {
+		passwordService.setPassword(request);
+		return ResponseEntity.noContent().build();
 	}
 
 	@GetMapping("/me")
