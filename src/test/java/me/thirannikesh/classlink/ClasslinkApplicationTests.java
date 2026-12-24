@@ -1,12 +1,8 @@
 package me.thirannikesh.classlink;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest
-@ActiveProfiles("test")
-class ClasslinkApplicationTests {
+class ClasslinkApplicationTests extends IntegrationTest {
 
 	@Test
 	void contextLoads() {

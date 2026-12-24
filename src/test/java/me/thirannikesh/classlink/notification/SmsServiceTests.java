@@ -11,64 +11,43 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import me.thirannikesh.classlink.IntegrationTest;
 import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.institute.InstituteStatus;
 import me.thirannikesh.classlink.entity.notification.SmsEventType;
 import me.thirannikesh.classlink.entity.notification.SmsMessage;
 import me.thirannikesh.classlink.entity.notification.SmsStatus;
-import me.thirannikesh.classlink.integration.sms.SmsProvider;
 import me.thirannikesh.classlink.integration.sms.SmsProvider.Outcome;
 import me.thirannikesh.classlink.integration.sms.SmsProvider.Result;
-import me.thirannikesh.classlink.repository.institute.InstituteRepository;
 import me.thirannikesh.classlink.repository.notification.SmsMessageRepository;
 import me.thirannikesh.classlink.service.notification.SmsService;
 import me.thirannikesh.classlink.service.notification.SmsText;
 import me.thirannikesh.classlink.tenant.TenantContext;
 
-@SpringBootTest
-@ActiveProfiles("test")
-class SmsServiceTests {
+class SmsServiceTests extends IntegrationTest {
 
-	@MockitoBean
-	private SmsProvider provider;
 	@Autowired
 	private SmsService sms;
 	@Autowired
 	private SmsMessageRepository messages;
 	@Autowired
-	private InstituteRepository institutes;
-	@Autowired
 	private TransactionTemplate transaction;
-	@Autowired
-	private JdbcTemplate jdbc;
 
 	private Institute institute;
 	private String mobile;
 
 	@BeforeEach
 	void createInstitute() {
-		institute = new Institute();
-		institute.setCode("t" + UUID.randomUUID().toString().substring(0, 12));
-		institute.setName("Test");
-		institute.setAddress("Colombo");
-		institute.setContactPhone("+94112345678");
-		institute.setStatus(InstituteStatus.ACTIVE);
-		institute = institutes.saveAndFlush(institute);
-		mobile = "+9477" + ThreadLocalRandom.current().nextInt(1_000_000, 10_000_000);
+		institute = newInstitute();
+		mobile = randomMobile();
 	}
 
 	@Test
@@ -79,7 +58,7 @@ class SmsServiceTests {
 		sms.sendWaiting();
 		sms.sendWaiting();
 
-		verify(provider, times(1)).send(eq(mobile), contains("123456"));
+		verify(smsProvider, times(1)).send(eq(mobile), contains("123456"));
 		SmsMessage message = onlyMessage();
 		assertThat(message.getStatus()).isEqualTo(SmsStatus.SENT);
 		assertThat(message.getProviderRef()).isEqualTo("ref-1");
@@ -95,18 +74,18 @@ class SmsServiceTests {
 			jdbc.update("update sms_message set next_attempt_at = now() - interval 1 day where recipient = ?", mobile);
 		}
 
-		verify(provider, times(4)).send(eq(mobile), any());
+		verify(smsProvider, times(4)).send(eq(mobile), any());
 		assertThat(onlyMessage().getStatus()).isEqualTo(SmsStatus.FAILED);
 	}
 
 	@Test
 	void doesNotRepeatAMessageThatMayHaveBeenSent() {
-		when(provider.send(eq(mobile), any())).thenThrow(new IllegalStateException("timeout"));
+		when(smsProvider.send(eq(mobile), any())).thenThrow(new IllegalStateException("timeout"));
 		queueCode();
 		sms.sendWaiting();
 		sms.sendWaiting();
 
-		verify(provider, times(1)).send(eq(mobile), any());
+		verify(smsProvider, times(1)).send(eq(mobile), any());
 		assertThat(onlyMessage().getStatus()).isEqualTo(SmsStatus.UNCONFIRMED);
 	}
 
@@ -117,7 +96,7 @@ class SmsServiceTests {
 		institutes.saveAndFlush(institute);
 		sms.sendWaiting();
 
-		verify(provider, never()).send(eq(mobile), any());
+		verify(smsProvider, never()).send(eq(mobile), any());
 	}
 
 	@Test
@@ -136,7 +115,7 @@ class SmsServiceTests {
 	}
 
 	private void answer(Result result) {
-		when(provider.send(eq(mobile), any())).thenReturn(result);
+		when(smsProvider.send(eq(mobile), any())).thenReturn(result);
 	}
 
 	private void queueCode() {

@@ -9,74 +9,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.UUID;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
 import jakarta.servlet.http.Cookie;
+import me.thirannikesh.classlink.IntegrationTest;
 import me.thirannikesh.classlink.entity.account.AccountStatus;
 import me.thirannikesh.classlink.entity.account.Role;
 import me.thirannikesh.classlink.entity.account.UserAccount;
 import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.institute.InstituteStatus;
-import me.thirannikesh.classlink.repository.account.UserAccountRepository;
-import me.thirannikesh.classlink.repository.institute.InstituteRepository;
 import me.thirannikesh.classlink.tenant.TenantContext;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-class AuthApiTests {
+class AuthApiTests extends IntegrationTest {
 
 	private static final String ORIGIN = "http://localhost:5173";
 	private static final String USERNAME = "office@example.com";
-	private static final String PASSWORD = "Correct-horse-1";
-
-	@Autowired
-	private MockMvc mvc;
-	@Autowired
-	private InstituteRepository institutes;
-	@Autowired
-	private UserAccountRepository users;
-	@Autowired
-	private PasswordEncoder passwords;
-	@Autowired
-	private JdbcTemplate jdbc;
 
 	private Institute institute;
 	private long userId;
 
 	@BeforeEach
 	void createAccount() {
-		institute = new Institute();
-		institute.setCode("t" + UUID.randomUUID().toString().substring(0, 12));
-		institute.setName("Test Institute");
-		institute.setAddress("Colombo");
-		institute.setContactPhone("+94112345678");
-		institute.setStatus(InstituteStatus.ACTIVE);
-		institute = institutes.saveAndFlush(institute);
-		userId = TenantContext.callAs(institute.getId(), () -> {
-			UserAccount user = new UserAccount();
-			user.setUsername(USERNAME);
-			user.setFullName("Office User");
-			user.setRole(Role.OFFICE);
-			user.setPasswordHash(passwords.encode(PASSWORD));
-			return users.saveAndFlush(user).getId();
-		});
+		institute = newInstitute();
+		userId = newUser(institute, Role.OFFICE, USERNAME).getId();
 	}
 
 	@Test
@@ -90,7 +53,7 @@ class AuthApiTests {
 
 		assertThat(result.getResponse().getHeader("Set-Cookie")).contains("SameSite=Strict");
 		assertThat(result.getResponse().getContentAsString()).doesNotContain(refreshCookie(result).getValue());
-		me(accessToken(result)).andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Office User"));
+		me(accessToken(result)).andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Test OFFICE"));
 	}
 
 	@Test
@@ -113,15 +76,7 @@ class AuthApiTests {
 
 	@Test
 	void anotherInstituteCodeCannotBeUsedToLogIn() throws Exception {
-		Institute other = new Institute();
-		other.setCode("t" + UUID.randomUUID().toString().substring(0, 12));
-		other.setName("Other");
-		other.setAddress("Kandy");
-		other.setContactPhone("+94812345678");
-		other.setStatus(InstituteStatus.ACTIVE);
-		institutes.saveAndFlush(other);
-
-		login(other.getCode(), PASSWORD).andExpect(status().isUnauthorized());
+		login(newInstitute().getCode(), PASSWORD).andExpect(status().isUnauthorized());
 	}
 
 	@Test
