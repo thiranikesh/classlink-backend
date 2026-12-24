@@ -1,9 +1,11 @@
 package me.thirannikesh.classlink.config;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,6 +29,7 @@ import me.thirannikesh.classlink.security.AccessTokenFilter;
 import me.thirannikesh.classlink.security.AccessTokenService;
 import me.thirannikesh.classlink.security.CorsProperties;
 import me.thirannikesh.classlink.security.JwtProperties;
+import me.thirannikesh.classlink.security.PublicRateLimitFilter;
 
 @Configuration
 @EnableMethodSecurity
@@ -37,7 +40,8 @@ public class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http, AccessTokenService accessTokens,
-			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
+			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors, Clock clock,
+			@Value("${classlink.rate-limit.public-per-minute}") int publicPerMinute) throws Exception {
 		return http
 				// Calls use the Authorization header, which other sites cannot add. The two endpoints
 				// that use a cookie are protected by SameSite and an Origin check in AuthController.
@@ -50,7 +54,8 @@ public class SecurityConfig {
 				.authorizeHttpRequests(requests -> requests
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
-								"/api/v1/auth/logout")
+								"/api/v1/auth/logout", "/api/v1/auth/codes", "/api/v1/auth/password",
+								"/api/v1/institute-applications", "/api/v1/institute-applications/codes")
 						.permitAll()
 						.requestMatchers("/api/v1/auth/me").authenticated()
 						.requestMatchers("/api/v1/platform/**").hasRole("PLATFORM_ADMIN")
@@ -61,6 +66,7 @@ public class SecurityConfig {
 								errors.resolveException(request, response, null, ex))
 						.accessDeniedHandler((request, response, ex) ->
 								errors.resolveException(request, response, null, ex)))
+				.addFilterBefore(new PublicRateLimitFilter(publicPerMinute, clock, errors), AuthorizationFilter.class)
 				.addFilterBefore(new AccessTokenFilter(accessTokens, errors), AuthorizationFilter.class)
 				.build();
 	}
