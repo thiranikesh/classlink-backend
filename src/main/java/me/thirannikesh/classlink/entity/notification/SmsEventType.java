@@ -1,0 +1,39 @@
+package me.thirannikesh.classlink.entity.notification;
+
+import lombok.Getter;
+import me.thirannikesh.classlink.entity.account.Language;
+
+/** Every kind of SMS, with its default wording. Lower priority numbers are sent first. */
+@Getter
+public enum SmsEventType {
+
+	ACCOUNT_CODE(0, true, true,
+			"{institute}: your code is {code}. It works for 10 minutes. Do not share it.",
+			"{institute}: ඔබගේ කේතය {code}. විනාඩි 10ක් වලංගුයි. කිසිවෙකුට නොදෙන්න."),
+	INSTITUTE_APPROVED(1, true, true,
+			"ClassLink: {institute} is approved. Set your password at {link}",
+			"ClassLink: {institute} අනුමතයි. මුරපදය සකසන්න: {link}"),
+	INSTITUTE_REJECTED(1, true, true,
+			"ClassLink: the application for {institute} was not approved. Reason: {reason}",
+			"ClassLink: {institute} අයදුම්පත අනුමත නොවීය. හේතුව: {reason}");
+
+	private final int priority;
+	/** Sent at any hour (SMS-7). */
+	private final boolean urgent;
+	/** Sent even when the monthly limit is used up (SMS-9). */
+	private final boolean ignoresLimit;
+	private final String english;
+	private final String sinhala;
+
+	SmsEventType(int priority, boolean urgent, boolean ignoresLimit, String english, String sinhala) {
+		this.priority = priority;
+		this.urgent = urgent;
+		this.ignoresLimit = ignoresLimit;
+		this.english = english;
+		this.sinhala = sinhala;
+	}
+
+	public String defaultText(Language language) {
+		return language == Language.SI ? sinhala : english;
+	}
+}
