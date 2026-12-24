@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.RequiredArgsConstructor;
+import me.thirannikesh.classlink.dto.response.notification.SmsUsageResponse;
 import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.notification.SmsEventType;
 import me.thirannikesh.classlink.entity.notification.SmsMessage;
@@ -83,6 +84,17 @@ public class SmsServiceImpl implements SmsService {
 		}
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public SmsUsageResponse usage() {
+		int limit = institutes.findById(TenantContext.require()).orElseThrow().getSmsLimit();
+		return SmsUsageResponse.of(usedThisMonth(clock.instant().atZone(ZONE)), limit);
+	}
+
+	private long usedThisMonth(ZonedDateTime now) {
+		return messages.countParts(USED, now.truncatedTo(ChronoUnit.DAYS).withDayOfMonth(1).toInstant());
+	}
+
 	private void sendForInstitute(long instituteId) {
 		markStuckMessages();
 		// Each message is marked SENDING and committed before the provider is called. If the server
@@ -104,9 +116,8 @@ public class SmsServiceImpl implements SmsService {
 			Instant now = clock.instant();
 			ZonedDateTime local = now.atZone(ZONE);
 			boolean daytime = !local.toLocalTime().isBefore(DAY_START) && local.toLocalTime().isBefore(DAY_END);
-			Instant monthStart = local.truncatedTo(ChronoUnit.DAYS).withDayOfMonth(1).toInstant();
 			int limit = institutes.findById(instituteId).orElseThrow().getSmsLimit();
-			long used = messages.countParts(USED, monthStart);
+			long used = usedThisMonth(local);
 
 			List<SmsMessage> ready = messages.findReady(now, Limit.of(BATCH));
 			for (SmsMessage message : ready) {
