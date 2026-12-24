@@ -1,0 +1,14 @@
+package me.thirannikesh.classlink.dto.response.institute;
+
+import java.util.List;
+
+import me.thirannikesh.classlink.entity.institute.JoinFeeRule;
+
+public record SettingsResponse(long version, String code, String name, String address, String contactPhone,
+		String receiptFooter, JoinFeeRule joinFeeRule, int dueDay, int lateAfterMin, int absentAfterMin,
+		boolean showRank, int attendanceAlertRate, int studentAiDailyLimit, boolean paymentSmsEnabled,
+		List<Grade> grades) {
+
+	public record Grade(String grade, int minPercentage) {
+	}
+}
