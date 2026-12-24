@@ -131,7 +131,7 @@ public class SettingsServiceImpl implements SettingsService {
 
 	private SettingsResponse toResponse(Institute institute, InstituteSetting setting) {
 		return new SettingsResponse(setting.getVersion(), institute.getCode(), institute.getName(),
-				institute.getAddress(), institute.getContactPhone(), institute.getReceiptFooter(),
+				institute.getAddress(), institute.getContactPhone(), institute.getReceiptFooter(), institute.getLogoPath() != null,
 				setting.getJoinFeeRule(), setting.getDueDay(), setting.getLateAfterMin(),
 				setting.getAbsentAfterMin(), setting.isShowRank(), setting.getAttendanceAlertRate(),
 				setting.getStudentAiDailyLimit(), setting.isPaymentSmsEnabled(),

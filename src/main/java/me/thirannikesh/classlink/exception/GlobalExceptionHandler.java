@@ -93,6 +93,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body, HttpHeaders headers,
 			HttpStatusCode status, WebRequest request) {
 		HttpStatus known = HttpStatus.resolve(status.value());
+		if (status.value() == 413) {
+			return ResponseEntity.status(status).headers(headers)
+					.body(problem(status, "FILE_TOO_LARGE", "The file is too large"));
+		}
 		String code = known != null ? known.name() : "REQUEST_FAILED";
 		return ResponseEntity.status(status).headers(headers)
 				.body(problem(status, code, "The request could not be processed"));

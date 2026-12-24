@@ -1,30 +1,46 @@
 package me.thirannikesh.classlink.institute;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+
+import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 
 import me.thirannikesh.classlink.IntegrationTest;
+import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.account.Role;
 import me.thirannikesh.classlink.entity.institute.GradeBoundary;
 import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.institute.InstituteSetting;
 import me.thirannikesh.classlink.entity.institute.JoinFeeRule;
+import me.thirannikesh.classlink.entity.notification.SmsEventType;
+import me.thirannikesh.classlink.entity.notification.SmsMessage;
+import me.thirannikesh.classlink.entity.notification.SmsStatus;
 import me.thirannikesh.classlink.repository.institute.GradeBoundaryRepository;
 import me.thirannikesh.classlink.repository.institute.InstituteSettingRepository;
+import me.thirannikesh.classlink.repository.notification.SmsMessageRepository;
 import me.thirannikesh.classlink.tenant.TenantContext;
 
 /** Settings, staff accounts, the audit log and language choice. */
@@ -37,6 +53,9 @@ class InstituteAdminTests extends IntegrationTest {
 	private InstituteSettingRepository settings;
 	@Autowired
 	private GradeBoundaryRepository grades;
+
+	@Autowired
+	private SmsMessageRepository messages;
 
 	private Institute institute;
 	private String owner;
@@ -133,6 +152,80 @@ class InstituteAdminTests extends IntegrationTest {
 		mvc.perform(json(as(parent, put("/api/v1/me/language")), "{\"language\": \"SI\"}"))
 				.andExpect(status().isNoContent());
 		mvc.perform(as(parent, get("/api/v1/auth/me"))).andExpect(jsonPath("$.language").value("SI"));
+	}
+
+	@Test
+	void ownerSetsTheLogo() throws Exception {
+		mvc.perform(as(owner, get("/api/v1/settings/logo"))).andExpect(status().isNotFound());
+		uploadLogo(owner, picture("png", 40)).andExpect(status().isNoContent());
+		byte[] jpeg = picture("jpg", 40);
+		uploadLogo(owner, jpeg).andExpect(status().isNoContent());
+
+		mvc.perform(as(tokenFor(institute, Role.PARENT), get("/api/v1/settings/logo"))).andExpect(status().isOk())
+				.andExpect(content().contentType("image/jpeg")).andExpect(content().bytes(jpeg));
+		mvc.perform(as(owner, get("/api/v1/settings"))).andExpect(jsonPath("$.hasLogo").value(true));
+		mvc.perform(as(tokenFor(instituteWithSettings(), Role.OWNER), get("/api/v1/settings/logo")))
+				.andExpect(status().isNotFound());
+		mvc.perform(as(owner, get("/api/v1/audit-log")))
+				.andExpect(jsonPath("$.items[0].newValues.logo").value("UPDATED"));
+
+		mvc.perform(as(owner, delete("/api/v1/settings/logo"))).andExpect(status().isNoContent());
+		mvc.perform(as(owner, get("/api/v1/settings/logo"))).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void logoMustBeASmallPicture() throws Exception {
+		uploadLogo(owner, "<svg onload='alert(1)'/>".getBytes()).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_LOGO"));
+		uploadLogo(owner, picture("gif", 40)).andExpect(jsonPath("$.code").value("INVALID_LOGO"));
+		uploadLogo(owner, Arrays.copyOf(picture("png", 40), 50))
+				.andExpect(jsonPath("$.code").value("INVALID_LOGO"));
+		uploadLogo(owner, picture("png", 2001)).andExpect(jsonPath("$.code").value("LOGO_TOO_LARGE"));
+		uploadLogo(owner, new byte[1024 * 1024 + 1]).andExpect(jsonPath("$.code").value("LOGO_TOO_LARGE"));
+		uploadLogo(tokenFor(institute, Role.OFFICE), picture("png", 40)).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void ownerIsWarnedNearTheSmsLimit() throws Exception {
+		expectUsage(0, "OK");
+		insertSentSms(799);
+		expectUsage(799, "OK");
+		insertSentSms(1);
+		expectUsage(800, "NEAR_LIMIT");
+		insertSentSms(200);
+		expectUsage(1000, "LIMIT_REACHED");
+		mvc.perform(as(tokenFor(institute, Role.TEACHER), get("/api/v1/sms/usage"))).andExpect(status().isForbidden());
+	}
+
+	private void expectUsage(int used, String level) throws Exception {
+		mvc.perform(as(owner, get("/api/v1/sms/usage"))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.used").value(used)).andExpect(jsonPath("$.level").value(level));
+	}
+
+	private void insertSentSms(int parts) {
+		TenantContext.runAs(institute.getId(), () -> {
+			SmsMessage message = new SmsMessage();
+			message.setEventType(SmsEventType.ACCOUNT_CODE);
+			message.setEventKey("test:" + parts);
+			message.setRecipient(randomMobile());
+			message.setLanguage(Language.EN);
+			message.setParts(parts);
+			message.setStatus(SmsStatus.SENT);
+			message.setNextAttemptAt(Instant.now());
+			messages.save(message);
+		});
+	}
+
+	private ResultActions uploadLogo(String token, byte[] file) throws Exception {
+		return mvc.perform(multipart(HttpMethod.PUT, "/api/v1/settings/logo")
+				.file(new MockMultipartFile("file", "logo.png", "image/png", file))
+				.header("Authorization", "Bearer " + token));
+	}
+
+	private static byte[] picture(String format, int width) throws Exception {
+		ByteArrayOutputStream output = new ByteArrayOutputStream();
+		ImageIO.write(new BufferedImage(width, 40, BufferedImage.TYPE_INT_RGB), format, output);
+		return output.toByteArray();
 	}
 
 	private Institute instituteWithSettings() {
