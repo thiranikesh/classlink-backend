@@ -26,25 +26,35 @@ public final class TenantContext {
 		return instituteId;
 	}
 
-	/** Runs the work for one institute, then restores whatever was set before. */
-	public static <T> T callAs(long instituteId, Supplier<T> work) {
+	/** Sets the institute until the scope is closed, then restores whatever was set before. */
+	public static Scope open(long instituteId) {
 		Long previous = CURRENT.get();
 		CURRENT.set(instituteId);
-		try {
-			return work.get();
-		} finally {
+		return () -> {
 			if (previous == null) {
 				CURRENT.remove();
 			} else {
 				CURRENT.set(previous);
 			}
+		};
+	}
+
+	public static <T> T callAs(long instituteId, Supplier<T> work) {
+		try (Scope scope = open(instituteId)) {
+			return work.get();
 		}
 	}
 
 	public static void runAs(long instituteId, Runnable work) {
-		callAs(instituteId, () -> {
+		try (Scope scope = open(instituteId)) {
 			work.run();
-			return null;
-		});
+		}
+	}
+
+	@FunctionalInterface
+	public interface Scope extends AutoCloseable {
+
+		@Override
+		void close();
 	}
 }

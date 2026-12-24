@@ -18,7 +18,7 @@ import me.thirannikesh.classlink.entity.TenantEntity;
 @Setter
 @Entity
 @Table(name = "user_account")
-public class UserAccount extends TenantEntity {
+public class UserAccount extends TenantEntity implements LoginAccount {
 
 	@Column(nullable = false)
 	private String username;
