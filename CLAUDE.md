@@ -12,7 +12,7 @@ ClassLink is a multi-tenant management system for Sri Lankan tuition institutes.
 
 `docs` is not inside either Git repository.
 
-**Current state:** both projects are still unmodified starters. The structure below is the agreed design, not existing code; check what exists before relying on it. Read the relevant sections of both documents before implementing a feature. Where they differ, `architecture.md` section 13.2 lists the differences and takes precedence.
+**Current state:** phase 1 of `spec.md` section 13 (foundation) is built: sign-up and approval, login, settings, staff, audit log and the SMS queue. Later phases are still design, so check what exists before relying on it. Read the relevant sections of both documents before implementing a feature. Where they differ, `architecture.md` section 13.2 lists the differences and takes precedence.
 
 ## Working rules (shared by both repositories)
 
@@ -36,11 +36,15 @@ Use `mvnw.cmd` instead of `./mvnw` in PowerShell.
 ./mvnw package                                              # builds the WAR
 ```
 
-The project compiles, but starting it and running `contextLoads` both need a datasource. None is configured in `application.properties` yet, so they fail with "Failed to determine a suitable driver class".
+Starting the backend needs MySQL and a `.env` file: copy `.env.example` and fill in the database login and `JWT_SECRET`. Flyway creates the tables.
+
+Backend tests need a real MySQL too, in a separate database (default `classlink_test` on localhost). Set `TEST_DB_URL`, `TEST_DB_USERNAME` and `TEST_DB_PASSWORD` as environment variables, because tests must never use the database holding real data.
+
+Integration tests extend `IntegrationTest`, which shares one application start and a mocked SMS provider. Data is not rolled back, so each test creates its own institute.
 
 ## Stack
 
-Spring Boot 4.2, Java 17, Spring Web MVC, JPA/Hibernate, MySQL, WAR packaging (Tomcat is `provided`). Planned: Spring Security with JWT, Bean Validation, Flyway, Spring AI 2.1, Testcontainers.
+Spring Boot 4.2, Java 17, Spring Web MVC, JPA/Hibernate, MySQL, Spring Security with JWT, Bean Validation, Flyway, Lombok, WAR packaging (Tomcat is `provided`). Planned: Spring AI 2.1.
 
 ## Architecture
 
@@ -68,7 +72,8 @@ Packages under `me.thirannikesh.classlink` are split by layer, then by module (`
 
 ### Data and transactions
 
-- Flyway owns the schema. Hibernate only validates it.
+- Flyway owns the schema. Hibernate only validates it. Enum columns are mostly `varchar(20)`, so keep enum names within that length.
+- Uploaded files go through `FileStorage`. Check the content itself, not the file name or type the browser sent.
 - Payments are never edited or deleted, only voided. Fee status is calculated, not stored. Money is `DECIMAL(10,2)`, never floating point.
 - Payment requests carry an idempotency key. Receipt numbers come from a locked per-institute counter, so they have no gaps.
 - Audited changes and their audit entry share one transaction. `spec.md` section 4.12 lists them.
