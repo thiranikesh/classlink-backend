@@ -2,7 +2,6 @@ package me.thirannikesh.classlink.service.impl.student;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -13,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import me.thirannikesh.classlink.common.LocalDates;
 import me.thirannikesh.classlink.common.PhoneNumbers;
 import me.thirannikesh.classlink.dto.request.student.StudentParentRequest;
 import me.thirannikesh.classlink.dto.request.student.StudentRequest;
@@ -34,6 +34,7 @@ import me.thirannikesh.classlink.exception.ResourceNotFoundException;
 import me.thirannikesh.classlink.repository.institute.InstituteRepository;
 import me.thirannikesh.classlink.repository.student.ParentRepository;
 import me.thirannikesh.classlink.repository.student.StudentRepository;
+import me.thirannikesh.classlink.service.classes.EnrolmentService;
 import me.thirannikesh.classlink.service.student.StudentLoginService;
 import me.thirannikesh.classlink.service.student.StudentService;
 import me.thirannikesh.classlink.tenant.TenantContext;
@@ -42,21 +43,22 @@ import me.thirannikesh.classlink.tenant.TenantContext;
 @RequiredArgsConstructor
 public class StudentServiceImpl implements StudentService {
 
-	private static final ZoneId ZONE = ZoneId.of("Asia/Colombo");
 	private static final int ADULT_AGE = 18;
 
 	private final StudentRepository students;
 	private final ParentRepository parents;
 	private final InstituteRepository institutes;
 	private final StudentLoginService logins;
+	private final EnrolmentService enrolments;
 	private final Clock clock;
 
 	@Override
 	@Transactional(readOnly = true)
-	public PageResponse<StudentResponse> search(StudentStatus status, Integer grade, String search,
+	public PageResponse<StudentResponse> search(StudentStatus status, Integer grade, Long classId, String search,
 			Pageable pageable) {
 		String text = blankToNull(search);
-		return PageResponse.of(students.search(status, grade, text, mobilePart(text), pageable),
+		return PageResponse.of(students.search(status, grade, classId, LocalDates.today(clock), text,
+				mobilePart(text), pageable),
 				StudentServiceImpl::toResponse);
 	}
 
@@ -93,6 +95,9 @@ public class StudentServiceImpl implements StudentService {
 		logins.saveStudentLogin(student, request.language());
 		students.saveAndFlush(student);
 		linked.forEach(logins::saveParentLogin);
+		if (request.classIds() != null) {
+			enrolments.enrolNew(student, request.classIds(), Boolean.TRUE.equals(request.allowOverlap()));
+		}
 		return toResponse(student);
 	}
 
@@ -115,6 +120,7 @@ public class StudentServiceImpl implements StudentService {
 		student.setGrade(request.grade());
 		student.setAddress(request.address().trim());
 		student.setMobile(optionalMobile(request.mobile()));
+		boolean leaving = student.getStatus() == StudentStatus.ACTIVE && request.status() == StudentStatus.INACTIVE;
 		student.setStatus(request.status());
 		List<Parent> before = student.getParents().stream().map(StudentParent::getParent).toList();
 		Map<Parent, Language> affected = linkParents(student, request.parents());
@@ -123,6 +129,9 @@ public class StudentServiceImpl implements StudentService {
 		logins.saveStudentLogin(student, null);
 		students.saveAndFlush(student);
 		affected.forEach(logins::saveParentLogin);
+		if (leaving) {
+			enrolments.endAll(student);
+		}
 		return toResponse(student);
 	}
 
@@ -134,7 +143,7 @@ public class StudentServiceImpl implements StudentService {
 				.orElseThrow(() -> new ResourceNotFoundException("PARENT_NOT_FOUND", "The parent was not found"));
 	}
 
-	/** A parent's login depends on all their children, so two children must not be changed at the same moment. */
+	/** A parent's login depends on all their children, and seats in a class are limited. */
 	private void waitForOtherChanges() {
 		institutes.lockForChange(TenantContext.require()).orElseThrow();
 	}
@@ -153,7 +162,7 @@ public class StudentServiceImpl implements StudentService {
 	}
 
 	private void requireParent(LocalDate dateOfBirth, List<StudentParentRequest> requested) {
-		boolean adult = !dateOfBirth.plusYears(ADULT_AGE).isAfter(LocalDate.now(clock.withZone(ZONE)));
+		boolean adult = !dateOfBirth.plusYears(ADULT_AGE).isAfter(LocalDates.today(clock));
 		if (requested.isEmpty()) {
 			if (!adult) {
 				throw new BusinessRuleException("PARENT_REQUIRED", "A student under 18 needs a parent or guardian");

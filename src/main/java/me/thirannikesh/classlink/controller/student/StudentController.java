@@ -34,9 +34,10 @@ public class StudentController {
 
 	@GetMapping("/students")
 	PageResponse<StudentResponse> search(@RequestParam(required = false) StudentStatus status,
-			@RequestParam(required = false) Integer grade, @RequestParam(required = false) String search,
+			@RequestParam(required = false) Integer grade, @RequestParam(required = false) Long classId,
+			@RequestParam(required = false) String search,
 			@PageableDefault(size = 20, sort = "fullName") Pageable pageable) {
-		return service.search(status, grade, search, pageable);
+		return service.search(status, grade, classId, search, pageable);
 	}
 
 	@GetMapping("/students/{id}")

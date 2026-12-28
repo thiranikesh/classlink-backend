@@ -12,7 +12,8 @@ import me.thirannikesh.classlink.entity.student.StudentStatus;
 /** Students and their parents. */
 public interface StudentService {
 
-	PageResponse<StudentResponse> search(StudentStatus status, Integer grade, String search, Pageable pageable);
+	PageResponse<StudentResponse> search(StudentStatus status, Integer grade, Long classId, String search,
+			Pageable pageable);
 
 	StudentResponse get(long id);
 
