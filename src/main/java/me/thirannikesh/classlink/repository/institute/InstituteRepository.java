@@ -31,7 +31,7 @@ public interface InstituteRepository extends JpaRepository<Institute, Long> {
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select i from Institute i where i.id = :instituteId")
-	Optional<Institute> lockForStudentChange(long instituteId);
+	Optional<Institute> lockForChange(long instituteId);
 
 	/** Keeps the institute's row locked until the transaction ends, so two students cannot get the same number. */
 	@Modifying

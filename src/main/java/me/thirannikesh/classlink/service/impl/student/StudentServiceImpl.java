@@ -136,7 +136,7 @@ public class StudentServiceImpl implements StudentService {
 
 	/** A parent's login depends on all their children, so two children must not be changed at the same moment. */
 	private void waitForOtherChanges() {
-		institutes.lockForStudentChange(TenantContext.require()).orElseThrow();
+		institutes.lockForChange(TenantContext.require()).orElseThrow();
 	}
 
 	private Student find(long id) {
