@@ -67,7 +67,8 @@ Packages under `me.thirannikesh.classlink` are split by layer, then by module (`
 
 - Access token: 15-minute JWT. Refresh token: rotating, stored as a hash, sent in an HttpOnly cookie.
 - Every request checks the JWT's token version against the database, so deactivation takes effect immediately.
-- CORS is configured once in Spring Security with exact origins. Do not add it to controllers.
+- CORS is configured once in Spring Security: the exact main origins, plus each institute's own address. Do not add it to controllers.
+- Each institute has its own address, made from `APP_URL`: `sipwin.localhost:5173` locally, `sipwin.example.lk` in production. Build links with `InstituteAddresses`. The address only finds the account at login, and never decides which data is shown.
 - Endpoints are denied by default.
 
 ### Data and transactions
