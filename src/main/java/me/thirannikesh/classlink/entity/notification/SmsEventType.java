@@ -18,7 +18,24 @@ public enum SmsEventType {
 			"ClassLink: {institute} අනුමතයි. මුරපදය සකසන්න: {link}"),
 	INSTITUTE_REJECTED(1, true, true,
 			"ClassLink: the application for {institute} was not approved. Reason: {reason}",
-			"ClassLink: {institute} අයදුම්පත අනුමත නොවීය. හේතුව: {reason}");
+			"ClassLink: {institute} අයදුම්පත අනුමත නොවීය. හේතුව: {reason}"),
+	SESSION_CANCELLED(2, true, true,
+			"{institute}: {class} for {student} on {date}, {time} is cancelled. Reason: {reason}",
+			"{institute}: {student} ගේ {class} පන්තිය ({date}, {time}) අවලංගුයි. හේතුව: {reason}"),
+	SESSION_MOVED(2, true, true,
+			"{institute}: {class} for {student} on {oldDate}, {oldTime} is moved to {date}, {time}, {hall}. "
+					+ "Reason: {reason}",
+			"{institute}: {student} ගේ {class} පන්තිය ({oldDate}, {oldTime}) {date}, {time}, {hall} වෙත මාරු කළා. "
+					+ "හේතුව: {reason}"),
+	TIMETABLE_ADDED(2, true, true,
+			"{institute}: {class} for {student} has a new weekly time from {date}: {day} {time}, {hall}.",
+			"{institute}: {student} ගේ {class} පන්තියට {date} සිට නව සතිපතා වේලාවක්: {day} {time}, {hall}."),
+	TIMETABLE_CHANGED(2, true, true,
+			"{institute}: {class} for {student} changes from {date}: {day} {time}, {hall}. Before: {oldDay} {oldTime}.",
+			"{institute}: {student} ගේ {class} පන්තිය {date} සිට: {day} {time}, {hall}. පෙර: {oldDay} {oldTime}."),
+	TIMETABLE_ENDED(2, true, true,
+			"{institute}: {class} for {student} is not held on {day} {time} from {date}.",
+			"{institute}: {student} ගේ {class} පන්තිය {date} සිට {day} {time} ට නොපැවැත්වේ.");
 
 	private final int priority;
 	/** Sent at any hour (SMS-7). */
