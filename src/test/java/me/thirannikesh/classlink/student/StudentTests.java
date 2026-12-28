@@ -163,13 +163,16 @@ class StudentTests extends IntegrationTest {
 
 	@Test
 	void onlyOwnersAndOfficeStaffHaveAccess() throws Exception {
-		create(tokenFor(institute, Role.OWNER), "Nimal Perera", CHILD, MOTHER).andExpect(status().isCreated());
+		int id = JsonPath.read(create(tokenFor(institute, Role.OWNER), "Nimal Perera", CHILD, MOTHER)
+				.andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
 		for (Role role : List.of(Role.TEACHER, Role.STUDENT, Role.PARENT)) {
 			String token = tokenFor(institute, role);
 			mvc.perform(as(token, get("/api/v1/students"))).andExpect(status().isForbidden());
 			mvc.perform(as(token, get("/api/v1/parents").param("mobile", "0771234567")))
 					.andExpect(status().isForbidden());
 			create(token, "Ravi", CHILD, MOTHER).andExpect(status().isForbidden());
+			mvc.perform(as(token, get("/api/v1/students/" + id))).andExpect(status().isForbidden());
+			update(token, id, 0, MOTHER, "INACTIVE").andExpect(status().isForbidden());
 		}
 	}
 
