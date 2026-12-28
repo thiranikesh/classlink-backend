@@ -1,0 +1,58 @@
+package me.thirannikesh.classlink.repository.classes;
+
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import me.thirannikesh.classlink.entity.classes.Enrolment;
+import me.thirannikesh.classlink.entity.classes.TuitionClass;
+import me.thirannikesh.classlink.entity.student.Student;
+
+/**
+ * An enrolment is open on a day when it has not ended by then. Its start may still be ahead. One that was cancelled
+ * before it began ends on its own first day, so it is never open.
+ */
+public interface EnrolmentRepository extends JpaRepository<Enrolment, Long> {
+
+	boolean existsByTuitionClass(TuitionClass tuitionClass);
+
+	interface SeatCount {
+
+		Long getClassId();
+
+		Long getSeats();
+	}
+
+	@Query("""
+			select e.tuitionClass.id as classId, count(e) as seats from Enrolment e
+			where e.tuitionClass.id in :classIds and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))
+			group by e.tuitionClass.id""")
+	List<SeatCount> countSeats(Collection<Long> classIds, LocalDate day);
+
+	@Query("""
+			select count(e) > 0 from Enrolment e
+			where e.student = :student and e.tuitionClass = :tuitionClass
+			and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))""")
+	boolean isEnrolled(Student student, TuitionClass tuitionClass, LocalDate day);
+
+	@Query("select e from Enrolment e where e.student = :student and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))")
+	List<Enrolment> findOpen(Student student, LocalDate day);
+
+	@Query("select e from Enrolment e where e.tuitionClass = :tuitionClass and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))")
+	List<Enrolment> findOpen(TuitionClass tuitionClass, LocalDate day);
+
+	@Query(value = """
+			select e from Enrolment e join fetch e.student
+			where e.tuitionClass.id = :classId and ((:ended = true and (e.endDate <= :day or e.endDate = e.startDate))
+				or (:ended = false and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))))""",
+			countQuery = """
+			select count(e) from Enrolment e
+			where e.tuitionClass.id = :classId and ((:ended = true and (e.endDate <= :day or e.endDate = e.startDate))
+				or (:ended = false and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))))""")
+	Page<Enrolment> findByClass(long classId, boolean ended, LocalDate day, Pageable pageable);
+}
