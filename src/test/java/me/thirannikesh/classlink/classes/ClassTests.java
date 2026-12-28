@@ -275,7 +275,10 @@ class ClassTests extends ClassTestBase {
 		mvc.perform(as(tokenFor(institute, Role.OWNER), get("/api/v1/classes/" + id))).andExpect(status().isOk());
 		for (Role role : List.of(Role.TEACHER, Role.STUDENT, Role.PARENT)) {
 			office = tokenFor(institute, role);
-			for (String path : List.of("/halls", "/classes", "/classes/" + id, "/classes/" + id + "/sessions",
+			// Teachers may see the halls, because they can move their own classes.
+			mvc.perform(as(office, get("/api/v1/halls")))
+					.andExpect(role == Role.TEACHER ? status().isOk() : status().isForbidden());
+			for (String path : List.of("/classes", "/classes/" + id, "/classes/" + id + "/sessions",
 					"/classes/" + id + "/enrolments")) {
 				mvc.perform(as(office, get("/api/v1" + path))).andExpect(status().isForbidden());
 			}

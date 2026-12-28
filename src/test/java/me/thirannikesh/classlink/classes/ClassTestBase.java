@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -96,6 +98,11 @@ abstract class ClassTestBase extends IntegrationTest {
 
 	static long read(ResultActions result, String path) throws Exception {
 		return ((Number) JsonPath.read(result.andReturn().getResponse().getContentAsString(), path)).longValue();
+	}
+
+	/** As dates are written in SMS. */
+	static String shortDate(LocalDate date) {
+		return DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH).format(date);
 	}
 
 	int count(String sql, Object... values) {
