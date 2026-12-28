@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import me.thirannikesh.classlink.common.InstituteAddresses;
 import me.thirannikesh.classlink.dto.request.account.LoginRequest;
 import me.thirannikesh.classlink.dto.request.account.PasswordCodeRequest;
 import me.thirannikesh.classlink.dto.request.account.SetPasswordRequest;
@@ -42,6 +43,7 @@ public class AuthController {
 	private final PasswordService passwordService;
 	private final JwtProperties jwtProperties;
 	private final CorsProperties corsProperties;
+	private final InstituteAddresses addresses;
 
 	@PostMapping("/login")
 	ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
@@ -92,7 +94,8 @@ public class AuthController {
 
 	/** The browser adds the cookie by itself, so another site must not be able to use these endpoints. */
 	private void requireKnownOrigin(String origin) {
-		if (origin == null || !corsProperties.allowedOrigins().contains(origin)) {
+		if (origin == null
+				|| !corsProperties.allowedOrigins().contains(origin) && !addresses.isInstituteOrigin(origin)) {
 			throw new AccessDeniedException("Unknown origin");
 		}
 	}

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -137,6 +138,19 @@ class AuthApiTests extends IntegrationTest {
 		mvc.perform(post("/api/v1/auth/refresh").cookie(cookie)).andExpect(status().isForbidden());
 		mvc.perform(post("/api/v1/auth/refresh").cookie(cookie).header("Origin", "https://evil.example"))
 				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void instituteAddressesAreKnownOrigins() throws Exception {
+		String address = "http://" + institute.getCode() + ".localhost:5173";
+		Cookie cookie = refreshCookie(login(PASSWORD).andReturn());
+		for (String origin : List.of("http://abc.localhost.evil.example:5173", "http://evil-localhost:5173",
+				"https://abc.localhost:5173", "http://a.b.localhost:5173")) {
+			mvc.perform(post("/api/v1/auth/refresh").cookie(cookie).header("Origin", origin))
+					.andExpect(status().isForbidden());
+		}
+		mvc.perform(post("/api/v1/auth/refresh").cookie(cookie).header("Origin", address)).andExpect(status().isOk())
+				.andExpect(header().string("Access-Control-Allow-Origin", address));
 	}
 
 	@Test

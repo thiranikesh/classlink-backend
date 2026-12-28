@@ -4,11 +4,11 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import me.thirannikesh.classlink.common.InstituteAddresses;
 import me.thirannikesh.classlink.common.PhoneNumbers;
 import me.thirannikesh.classlink.common.Usernames;
 import me.thirannikesh.classlink.dto.request.account.StaffRequest;
@@ -44,18 +44,18 @@ public class StaffServiceImpl implements StaffService {
 	private final AuditService audit;
 	private final SmsService sms;
 	private final Clock clock;
-	private final String appUrl;
+	private final InstituteAddresses addresses;
 
 	public StaffServiceImpl(UserAccountRepository users, RefreshTokenRepository refreshTokens,
 			InstituteRepository institutes, AuditService audit, SmsService sms, Clock clock,
-			@Value("${classlink.app-url}") String appUrl) {
+			InstituteAddresses addresses) {
 		this.users = users;
 		this.refreshTokens = refreshTokens;
 		this.institutes = institutes;
 		this.audit = audit;
 		this.sms = sms;
 		this.clock = clock;
-		this.appUrl = appUrl;
+		this.addresses = addresses;
 	}
 
 	@Override
@@ -88,7 +88,7 @@ public class StaffServiceImpl implements StaffService {
 		Institute institute = institutes.findById(TenantContext.require()).orElseThrow();
 		sms.queue(SmsEventType.ACCOUNT_CREATED, "account-created:" + user.getId(), user.getMobile(), user.getId(),
 				user.getLanguage(), Map.of("institute", institute.getName(), "username", username, "link",
-						appUrl + "/i/" + institute.getCode() + "/set-password"));
+						addresses.of(institute.getCode(), "/set-password")));
 		return toResponse(user);
 	}
 

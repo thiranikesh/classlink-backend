@@ -25,6 +25,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import jakarta.servlet.DispatcherType;
+import me.thirannikesh.classlink.common.InstituteAddresses;
 import me.thirannikesh.classlink.security.AccessTokenFilter;
 import me.thirannikesh.classlink.security.AccessTokenService;
 import me.thirannikesh.classlink.security.CorsProperties;
@@ -72,9 +73,10 @@ public class SecurityConfig {
 	}
 
 	@Bean
-	CorsConfigurationSource corsConfigurationSource(CorsProperties properties) {
+	CorsConfigurationSource corsConfigurationSource(CorsProperties properties, InstituteAddresses addresses) {
 		CorsConfiguration cors = new CorsConfiguration();
 		cors.setAllowedOrigins(properties.allowedOrigins());
+		cors.setAllowedOriginPatterns(List.of(addresses.originPattern()));
 		cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept-Language", "Idempotency-Key"));
 		cors.setExposedHeaders(List.of("Content-Disposition", "Retry-After"));

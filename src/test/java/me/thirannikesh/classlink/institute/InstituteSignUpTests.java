@@ -62,7 +62,7 @@ class InstituteSignUpTests extends IntegrationTest {
 				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"));
 		assertThat(count("audit_log", institute)).isEqualTo(1);
 		sms.sendWaiting();
-		assertThat(lastSms()).contains("/i/" + code + "/set-password");
+		assertThat(lastSms()).contains("http://" + code + ".localhost:5173/set-password");
 
 		mvc.perform(json(post("/api/v1/auth/codes"), """
 				{"instituteCode": "%s", "username": "%s"}""".formatted(code, EMAIL)))
@@ -104,6 +104,14 @@ class InstituteSignUpTests extends IntegrationTest {
 	@Test
 	void anInstituteCodeCanBeUsedOnlyOnce() throws Exception {
 		code = newInstitute().getCode();
+
+		apply(requestCode()).andExpect(status().isConflict())
+				.andExpect(jsonPath("$.code").value("INSTITUTE_CODE_TAKEN"));
+	}
+
+	@Test
+	void namesNeededBySystemAddressesCannotBeInstituteCodes() throws Exception {
+		code = "admin";
 
 		apply(requestCode()).andExpect(status().isConflict())
 				.andExpect(jsonPath("$.code").value("INSTITUTE_CODE_TAKEN"));

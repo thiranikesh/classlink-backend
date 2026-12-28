@@ -3,11 +3,11 @@ package me.thirannikesh.classlink.service.impl.institute;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import me.thirannikesh.classlink.common.InstituteAddresses;
 import me.thirannikesh.classlink.dto.request.institute.LimitsRequest;
 import me.thirannikesh.classlink.dto.response.PageResponse;
 import me.thirannikesh.classlink.dto.response.institute.InstituteResponse;
@@ -36,18 +36,18 @@ public class PlatformInstituteServiceImpl implements PlatformInstituteService {
 	private final SmsService sms;
 	private final InstituteMapper mapper;
 	private final TransactionTemplate transaction;
-	private final String appUrl;
+	private final InstituteAddresses addresses;
 
 	public PlatformInstituteServiceImpl(InstituteRepository institutes, UserAccountRepository users,
 			AuditService audit, SmsService sms, InstituteMapper mapper, TransactionTemplate transaction,
-			@Value("${classlink.app-url}") String appUrl) {
+			InstituteAddresses addresses) {
 		this.institutes = institutes;
 		this.users = users;
 		this.audit = audit;
 		this.sms = sms;
 		this.mapper = mapper;
 		this.transaction = transaction;
-		this.appUrl = appUrl;
+		this.addresses = addresses;
 	}
 
 	@Override
@@ -68,7 +68,7 @@ public class PlatformInstituteServiceImpl implements PlatformInstituteService {
 			move(institute, InstituteStatus.PENDING, InstituteStatus.ACTIVE, AuditAction.INSTITUTE_APPROVED, null);
 			sms.queue(SmsEventType.INSTITUTE_APPROVED, "institute-approved", owner.getMobile(), owner.getId(),
 					owner.getLanguage(), Map.of("institute", institute.getName(), "link",
-							appUrl + "/i/" + institute.getCode() + "/set-password"));
+							addresses.of(institute.getCode(), "/set-password")));
 		});
 	}
 

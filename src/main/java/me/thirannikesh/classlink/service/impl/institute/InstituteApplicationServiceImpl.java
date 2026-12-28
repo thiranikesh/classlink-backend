@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import me.thirannikesh.classlink.common.InstituteAddresses;
 import me.thirannikesh.classlink.common.PhoneNumbers;
 import me.thirannikesh.classlink.common.Usernames;
 import me.thirannikesh.classlink.dto.request.institute.InstituteApplicationRequest;
@@ -75,7 +76,7 @@ public class InstituteApplicationServiceImpl implements InstituteApplicationServ
 	public void apply(InstituteApplicationRequest request) {
 		String mobile = PhoneNumbers.mobile(request.ownerMobile());
 		String contactPhone = PhoneNumbers.phone(request.contactPhone());
-		if (institutes.existsByCode(request.code())) {
+		if (InstituteAddresses.isReserved(request.code()) || institutes.existsByCode(request.code())) {
 			throw new ConflictException("INSTITUTE_CODE_TAKEN", "Another institute already uses this code");
 		}
 		codes.use(CodePurpose.APPLICATION, mobile, null, request.verificationCode());
