@@ -46,6 +46,15 @@ public interface EnrolmentRepository extends JpaRepository<Enrolment, Long> {
 	@Query("select e from Enrolment e where e.tuitionClass = :tuitionClass and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))")
 	List<Enrolment> findOpen(TuitionClass tuitionClass, LocalDate day);
 
+	/** Students enrolled on any of these days. */
+	@Query("""
+			select st from Student st
+			where exists (select e.id from Enrolment e
+				where e.student = st and e.tuitionClass = :tuitionClass and e.startDate <= :last
+				and (e.endDate is null or (e.endDate > :first and e.endDate > e.startDate)))
+			order by st.id""")
+	List<Student> findStudents(TuitionClass tuitionClass, LocalDate first, LocalDate last);
+
 	@Query(value = """
 			select e from Enrolment e join fetch e.student
 			where e.tuitionClass.id = :classId and ((:ended = true and (e.endDate <= :day or e.endDate = e.startDate))
