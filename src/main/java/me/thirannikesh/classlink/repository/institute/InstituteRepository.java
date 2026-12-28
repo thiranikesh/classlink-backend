@@ -5,9 +5,11 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import jakarta.persistence.LockModeType;
 import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.institute.InstituteStatus;
 
@@ -22,6 +24,14 @@ public interface InstituteRepository extends JpaRepository<Institute, Long> {
 			where (:status is null or i.status = :status)
 			and (:search is null or i.name like concat('%', :search, '%') or i.code like concat('%', :search, '%'))""")
 	Page<Institute> search(InstituteStatus status, String search, Pageable pageable);
+
+	/**
+	 * Makes changes to one institute's students wait for each other. It must be the first query of the
+	 * transaction, because MySQL shows a transaction the data as it was at its first ordinary read.
+	 */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select i from Institute i where i.id = :instituteId")
+	Optional<Institute> lockForStudentChange(long instituteId);
 
 	/** Keeps the institute's row locked until the transaction ends, so two students cannot get the same number. */
 	@Modifying

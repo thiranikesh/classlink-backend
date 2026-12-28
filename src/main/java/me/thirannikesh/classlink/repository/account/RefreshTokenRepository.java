@@ -24,7 +24,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
 	@Query("update RefreshToken t set t.revokedAt = :now where t.loginGroup = :loginGroup and t.revokedAt is null")
 	void revokeLoginGroup(String loginGroup, Instant now);
 
-	@Modifying(flushAutomatically = true, clearAutomatically = true)
+	/** Loaded records stay attached, so callers can go on changing them. */
+	@Modifying(flushAutomatically = true)
 	@Query("""
 			update RefreshToken t set t.revokedAt = :now
 			where t.instituteId = :instituteId and t.userId = :userId and t.revokedAt is null""")

@@ -3,10 +3,10 @@ package me.thirannikesh.classlink.service.impl.student;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Map;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,6 +21,8 @@ import me.thirannikesh.classlink.dto.response.PageResponse;
 import me.thirannikesh.classlink.dto.response.student.ParentResponse;
 import me.thirannikesh.classlink.dto.response.student.StudentParentResponse;
 import me.thirannikesh.classlink.dto.response.student.StudentResponse;
+import me.thirannikesh.classlink.entity.account.Language;
+import me.thirannikesh.classlink.entity.account.UserAccount;
 import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.student.Parent;
 import me.thirannikesh.classlink.entity.student.Student;
@@ -32,6 +34,7 @@ import me.thirannikesh.classlink.exception.ResourceNotFoundException;
 import me.thirannikesh.classlink.repository.institute.InstituteRepository;
 import me.thirannikesh.classlink.repository.student.ParentRepository;
 import me.thirannikesh.classlink.repository.student.StudentRepository;
+import me.thirannikesh.classlink.service.student.StudentLoginService;
 import me.thirannikesh.classlink.service.student.StudentService;
 import me.thirannikesh.classlink.tenant.TenantContext;
 
@@ -45,6 +48,7 @@ public class StudentServiceImpl implements StudentService {
 	private final StudentRepository students;
 	private final ParentRepository parents;
 	private final InstituteRepository institutes;
+	private final StudentLoginService logins;
 	private final Clock clock;
 
 	@Override
@@ -65,6 +69,7 @@ public class StudentServiceImpl implements StudentService {
 	@Override
 	@Transactional
 	public StudentResponse create(StudentRequest request) {
+		waitForOtherChanges();
 		requireParent(request.dateOfBirth(), request.parents());
 		String fullName = request.fullName().trim();
 		if (!request.allowDuplicate()
@@ -80,17 +85,21 @@ public class StudentServiceImpl implements StudentService {
 		student.setGrade(request.grade());
 		student.setAddress(request.address().trim());
 		student.setMobile(optionalMobile(request.mobile()));
-		linkParents(student, request.parents());
+		Map<Parent, Language> linked = linkParents(student, request.parents());
 		student.setConsentBy(student.getParents().stream().filter(StudentParent::isPrimary)
 				.map(link -> link.getParent().getFullName()).findFirst().orElse(fullName));
 		student.setConsentAt(clock.instant());
 		student.setStudentNo(nextStudentNo());
-		return toResponse(students.saveAndFlush(student));
+		logins.saveStudentLogin(student, request.language());
+		students.saveAndFlush(student);
+		linked.forEach(logins::saveParentLogin);
+		return toResponse(student);
 	}
 
 	@Override
 	@Transactional
 	public StudentResponse update(long id, StudentUpdateRequest request) {
+		waitForOtherChanges();
 		Student student = find(id);
 		if (student.getVersion() != request.version()) {
 			throw new ConflictException("RECORD_CHANGED",
@@ -107,8 +116,14 @@ public class StudentServiceImpl implements StudentService {
 		student.setAddress(request.address().trim());
 		student.setMobile(optionalMobile(request.mobile()));
 		student.setStatus(request.status());
-		linkParents(student, request.parents());
-		return toResponse(students.saveAndFlush(student));
+		List<Parent> before = student.getParents().stream().map(StudentParent::getParent).toList();
+		Map<Parent, Language> affected = linkParents(student, request.parents());
+		// A parent who is no longer linked may have no children left here.
+		before.forEach(parent -> affected.putIfAbsent(parent, null));
+		logins.saveStudentLogin(student, null);
+		students.saveAndFlush(student);
+		affected.forEach(logins::saveParentLogin);
+		return toResponse(student);
 	}
 
 	@Override
@@ -117,6 +132,11 @@ public class StudentServiceImpl implements StudentService {
 		return parents.findByMobile(PhoneNumbers.mobile(mobile))
 				.map(parent -> new ParentResponse(parent.getId(), parent.getFullName(), parent.getMobile()))
 				.orElseThrow(() -> new ResourceNotFoundException("PARENT_NOT_FOUND", "The parent was not found"));
+	}
+
+	/** A parent's login depends on all their children, so two children must not be changed at the same moment. */
+	private void waitForOtherChanges() {
+		institutes.lockForStudentChange(TenantContext.require()).orElseThrow();
 	}
 
 	private Student find(long id) {
@@ -145,17 +165,20 @@ public class StudentServiceImpl implements StudentService {
 		}
 	}
 
-	private void linkParents(Student student, List<StudentParentRequest> requested) {
-		Set<Parent> kept = new HashSet<>();
+	/** Gives the linked parents, with the language chosen for each new login. */
+	private Map<Parent, Language> linkParents(Student student, List<StudentParentRequest> requested) {
+		Map<Parent, Language> kept = new LinkedHashMap<>();
 		for (StudentParentRequest item : requested) {
 			StudentParent link = item.id() == null ? newLink(student, item) : existingLink(student, item);
-			if (!kept.add(link.getParent())) {
+			if (kept.containsKey(link.getParent())) {
 				throw new BusinessRuleException("DUPLICATE_PARENT", "The same parent was entered twice");
 			}
+			kept.put(link.getParent(), item.language());
 			link.setRelationship(item.relationship());
 			link.setPrimary(item.primary());
 		}
-		student.getParents().removeIf(link -> !kept.contains(link.getParent()));
+		student.getParents().removeIf(link -> !kept.containsKey(link.getParent()));
+		return kept;
 	}
 
 	private StudentParent existingLink(Student student, StudentParentRequest item) {
@@ -218,10 +241,16 @@ public class StudentServiceImpl implements StudentService {
 	private static StudentResponse toResponse(Student student) {
 		List<StudentParentResponse> links = student.getParents().stream()
 				.map(link -> new StudentParentResponse(link.getParent().getId(), link.getParent().getFullName(),
-						link.getParent().getMobile(), link.getRelationship(), link.isPrimary()))
+						link.getParent().getMobile(), link.getRelationship(), link.isPrimary(),
+						hasPassword(link.getParent().getUser())))
 				.toList();
 		return new StudentResponse(student.getId(), student.getVersion(), student.getStudentNo(),
 				student.getFullName(), student.getDateOfBirth(), student.getGender(), student.getSchool(),
-				student.getGrade(), student.getAddress(), student.getMobile(), student.getStatus(), links);
+				student.getGrade(), student.getAddress(), student.getMobile(), student.getStatus(),
+				hasPassword(student.getUser()), links);
+	}
+
+	private static boolean hasPassword(UserAccount user) {
+		return user != null && user.getPasswordHash() != null;
 	}
 }

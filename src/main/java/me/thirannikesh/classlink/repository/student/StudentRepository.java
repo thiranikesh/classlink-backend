@@ -1,12 +1,14 @@
 package me.thirannikesh.classlink.repository.student;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import me.thirannikesh.classlink.entity.student.Parent;
 import me.thirannikesh.classlink.entity.student.Student;
 import me.thirannikesh.classlink.entity.student.StudentStatus;
 
@@ -25,4 +27,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 					or exists (select l.id from StudentParent l
 						where l.student = s and l.parent.mobile like concat('%', :mobile, '%')))))""")
 	Page<Student> search(StudentStatus status, Integer grade, String search, String mobile, Pageable pageable);
+
+	@Query("""
+			select count(l) > 0 from StudentParent l
+			where l.parent = :parent
+			and l.student.status = me.thirannikesh.classlink.entity.student.StudentStatus.ACTIVE""")
+	boolean hasActiveChild(Parent parent);
+
+	/** Students without a phone whose primary parent is this one (ACC-4). */
+	@Query("""
+			select l.student from StudentParent l
+			where l.parent = :parent and l.primary = true and l.student.mobile is null""")
+	List<Student> findReachedThrough(Parent parent);
 }
