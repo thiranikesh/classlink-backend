@@ -28,7 +28,9 @@ public class HallController {
 
 	private final HallService service;
 
+	/** Teachers choose a hall when they move a class. */
 	@GetMapping
+	@PreAuthorize("hasAnyRole('OWNER', 'OFFICE', 'TEACHER')")
 	PageResponse<HallResponse> findAll(@PageableDefault(size = 20, sort = "name") Pageable pageable) {
 		return service.findAll(pageable);
 	}

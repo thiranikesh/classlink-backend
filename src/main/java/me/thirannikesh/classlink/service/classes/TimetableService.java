@@ -26,6 +26,9 @@ public interface TimetableService {
 	/** Creates missing dates to the end of next month, for every active institute (CLS-6). Safe to repeat. */
 	void createMissingSessions();
 
+	/** The same for the current institute. Must be called inside a transaction that has locked it. */
+	void createMissingForInstitute();
+
 	/** Must be called inside the transaction that closes the class. */
 	void endAll(TuitionClass tuitionClass);
 
