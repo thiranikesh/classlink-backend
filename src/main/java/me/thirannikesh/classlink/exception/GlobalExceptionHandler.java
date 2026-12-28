@@ -32,7 +32,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	@ExceptionHandler(ClassLinkException.class)
 	ResponseEntity<Object> handleExpected(ClassLinkException ex) {
-		return respond(ex.getStatus(), ex.getCode(), ex.getMessage());
+		ProblemDetail problem = problem(ex.getStatus(), ex.getCode(), ex.getMessage());
+		if (!ex.getDetails().isEmpty()) {
+			problem.setProperty("details", ex.getDetails());
+		}
+		return ResponseEntity.status(ex.getStatus()).body(problem);
 	}
 
 	@ExceptionHandler(LimitReachedException.class)

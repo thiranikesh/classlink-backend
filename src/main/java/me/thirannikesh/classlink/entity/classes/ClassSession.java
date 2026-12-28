@@ -1,0 +1,68 @@
+package me.thirannikesh.classlink.entity.classes;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.Getter;
+import lombok.Setter;
+import me.thirannikesh.classlink.entity.TenantEntity;
+
+/** One date on which a class is held, created from the timetable (CLS-6). */
+@Getter
+@Setter
+@Entity
+@Table(name = "class_session")
+public class ClassSession extends TenantEntity {
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "class_id", nullable = false, updatable = false)
+	private TuitionClass tuitionClass;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "slot_id", nullable = false, updatable = false)
+	private TimetableSlot slot;
+
+	@ManyToOne(fetch = FetchType.LAZY, optional = false)
+	@JoinColumn(name = "hall_id", nullable = false)
+	private Hall hall;
+
+	/** The date in the timetable. It never changes, so the daily job knows this date exists. */
+	@Column(nullable = false, updatable = false)
+	private LocalDate plannedDate;
+
+	/** Local time in Sri Lanka. */
+	@Column(nullable = false)
+	@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
+	private LocalDateTime startsAt;
+
+	@Column(nullable = false)
+	@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
+	private LocalDateTime endsAt;
+
+	@Enumerated(EnumType.STRING)
+	@Column(nullable = false, columnDefinition = "varchar(20)")
+	private SessionStatus status = SessionStatus.SCHEDULED;
+
+	private String changeReason;
+
+	@UpdateTimestamp
+	@Column(nullable = false)
+	private Instant updatedAt;
+
+	@Version
+	private long version;
+}

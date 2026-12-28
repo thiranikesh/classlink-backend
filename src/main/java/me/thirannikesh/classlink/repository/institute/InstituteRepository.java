@@ -1,5 +1,6 @@
 package me.thirannikesh.classlink.repository.institute;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -19,6 +20,9 @@ public interface InstituteRepository extends JpaRepository<Institute, Long> {
 
 	boolean existsByCode(String code);
 
+	@Query("select i.id from Institute i where i.status = :status")
+	List<Long> findIdsByStatus(InstituteStatus status);
+
 	@Query("""
 			select i from Institute i
 			where (:status is null or i.status = :status)
@@ -26,12 +30,12 @@ public interface InstituteRepository extends JpaRepository<Institute, Long> {
 	Page<Institute> search(InstituteStatus status, String search, Pageable pageable);
 
 	/**
-	 * Makes changes to one institute's students wait for each other. It must be the first query of the
+	 * Makes changes to one institute's students and classes wait for each other. It must be the first query of the
 	 * transaction, because MySQL shows a transaction the data as it was at its first ordinary read.
 	 */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select i from Institute i where i.id = :instituteId")
-	Optional<Institute> lockForStudentChange(long instituteId);
+	Optional<Institute> lockForChange(long instituteId);
 
 	/** Keeps the institute's row locked until the transaction ends, so two students cannot get the same number. */
 	@Modifying

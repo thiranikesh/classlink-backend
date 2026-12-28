@@ -21,12 +21,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 			select s from Student s
 			where (:status is null or s.status = :status)
 			and (:grade is null or s.grade = :grade)
+			and (:classId is null or exists (select e.id from Enrolment e
+				where e.student = s and e.tuitionClass.id = :classId and (e.endDate is null
+					or (e.endDate > :day and e.endDate > e.startDate))))
 			and (:search is null or s.fullName like concat('%', :search, '%')
 				or s.studentNo like concat('%', :search, '%')
 				or (:mobile is not null and (s.mobile like concat('%', :mobile, '%')
 					or exists (select l.id from StudentParent l
 						where l.student = s and l.parent.mobile like concat('%', :mobile, '%')))))""")
-	Page<Student> search(StudentStatus status, Integer grade, String search, String mobile, Pageable pageable);
+	Page<Student> search(StudentStatus status, Integer grade, Long classId, LocalDate day, String search, String mobile,
+			Pageable pageable);
 
 	@Query("""
 			select count(l) > 0 from StudentParent l

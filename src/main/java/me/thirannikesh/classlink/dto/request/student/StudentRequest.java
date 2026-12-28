@@ -25,6 +25,8 @@ public record StudentRequest(
 		@Size(max = 20) String mobile,
 		Language language,
 		@NotNull @Size(max = 4) List<@NotNull @Valid StudentParentRequest> parents,
+		@Size(max = 20) List<@NotNull Long> classIds,
 		@AssertTrue boolean consentGiven,
-		boolean allowDuplicate) {
+		boolean allowDuplicate,
+		Boolean allowOverlap) {
 }
