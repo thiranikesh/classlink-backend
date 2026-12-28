@@ -2,6 +2,7 @@ package me.thirannikesh.classlink.entity.account;
 
 import java.time.Instant;
 
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import jakarta.persistence.Column;
@@ -17,6 +18,7 @@ import me.thirannikesh.classlink.entity.TenantEntity;
 @Getter
 @Setter
 @Entity
+@BatchSize(size = 100)
 @Table(name = "user_account")
 public class UserAccount extends TenantEntity implements LoginAccount {
 
