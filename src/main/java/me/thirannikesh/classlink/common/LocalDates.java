@@ -1,6 +1,7 @@
 package me.thirannikesh.classlink.common;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -12,6 +13,11 @@ public final class LocalDates {
 	private static final ZoneId ZONE = ZoneId.of("Asia/Colombo");
 
 	private LocalDates() {
+	}
+
+	/** The day in Sri Lanka at this moment. */
+	public static LocalDate of(Instant instant) {
+		return LocalDate.ofInstant(instant, ZONE);
 	}
 
 	public static LocalDate today(Clock clock) {
