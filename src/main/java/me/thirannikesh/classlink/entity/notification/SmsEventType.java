@@ -41,7 +41,10 @@ public enum SmsEventType {
 			"{institute}: {student} ගේ {exam} ({class}) ලකුණු: {result}{login}"),
 	MARKS_CORRECTED(5, false, false,
 			"{institute}: corrected marks of {student} for {exam}, {class}: {result}{login}",
-			"{institute}: {student} ගේ {exam} ({class}) නිවැරදි කළ ලකුණු: {result}{login}");
+			"{institute}: {student} ගේ {exam} ({class}) නිවැරදි කළ ලකුණු: {result}{login}"),
+	PAYMENT_RECEIVED(5, false, false,
+			"{institute}: {amount} received for {student}. Receipt {receipt}. Thank you.",
+			"{institute}: {student} සඳහා {amount} ලැබුණි. රිසිට්පත් අංකය {receipt}. ස්තූතියි.");
 
 	private final int priority;
 	/** Sent at any hour (SMS-7). */

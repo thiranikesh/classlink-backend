@@ -36,6 +36,7 @@ import me.thirannikesh.classlink.repository.institute.InstituteRepository;
 import me.thirannikesh.classlink.repository.student.StudentRepository;
 import me.thirannikesh.classlink.service.audit.AuditService;
 import me.thirannikesh.classlink.service.classes.EnrolmentService;
+import me.thirannikesh.classlink.service.fee.FeeChargingService;
 import me.thirannikesh.classlink.tenant.TenantContext;
 
 /** Every change locks the institute first, so two people cannot take the last seat at the same moment. */
@@ -48,6 +49,7 @@ public class EnrolmentServiceImpl implements EnrolmentService {
 	private final TimetableSlotRepository slots;
 	private final StudentRepository students;
 	private final InstituteRepository institutes;
+	private final FeeChargingService charging;
 	private final AuditService audit;
 	private final Clock clock;
 
@@ -168,6 +170,7 @@ public class EnrolmentServiceImpl implements EnrolmentService {
 		enrolment.setTuitionClass(tuitionClass);
 		enrolment.setStartDate(start);
 		enrolments.saveAndFlush(enrolment);
+		charging.chargeJoining(enrolment);
 		audit.record(AuditAction.ENROLMENT_STARTED, "enrolment", enrolment.getId(), null,
 				Map.of("student", nameOf(student), "class", tuitionClass.getName(), "startDate", start.toString()), null);
 		return enrolment;
@@ -179,6 +182,7 @@ public class EnrolmentServiceImpl implements EnrolmentService {
 			return;
 		}
 		enrolment.setEndDate(endDate);
+		charging.removeAfterEnd(enrolment);
 		audit.record(AuditAction.ENROLMENT_ENDED, "enrolment", enrolment.getId(),
 				before == null ? null : endValues(enrolment, before), endValues(enrolment, endDate), null);
 	}

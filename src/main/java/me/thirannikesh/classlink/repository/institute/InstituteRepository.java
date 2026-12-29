@@ -43,6 +43,16 @@ public interface InstituteRepository extends JpaRepository<Institute, Long> {
 			nativeQuery = true)
 	void takeNextStudentNo(long instituteId);
 
+	/** Receipt numbers have no gaps, because the number goes back when the payment fails (FEE-10). */
+	@Modifying
+	@Query(value = "update institute set last_receipt_no = last_receipt_no + 1 where id = :instituteId",
+			nativeQuery = true)
+	void takeNextReceiptNo(long instituteId);
+
+	/** Correct only after takeNextReceiptNo in the same transaction. */
+	@Query(value = "select last_receipt_no from institute where id = :instituteId", nativeQuery = true)
+	int lastReceiptNo(long instituteId);
+
 	/** Correct only after takeNextStudentNo in the same transaction. */
 	@Query(value = "select last_student_no from institute where id = :instituteId", nativeQuery = true)
 	int lastStudentNo(long instituteId);
