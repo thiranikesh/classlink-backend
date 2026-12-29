@@ -28,7 +28,6 @@ import me.thirannikesh.classlink.entity.classes.Hall;
 import me.thirannikesh.classlink.entity.classes.SessionStatus;
 import me.thirannikesh.classlink.entity.classes.TimetableSlot;
 import me.thirannikesh.classlink.entity.notification.SmsEventType;
-import me.thirannikesh.classlink.entity.student.Student;
 import me.thirannikesh.classlink.exception.BusinessRuleException;
 import me.thirannikesh.classlink.exception.ConflictException;
 import me.thirannikesh.classlink.exception.ResourceNotFoundException;
@@ -42,6 +41,7 @@ import me.thirannikesh.classlink.service.classes.ClassNoticeService;
 import me.thirannikesh.classlink.service.classes.ClassNoticeService.Notice;
 import me.thirannikesh.classlink.service.classes.SessionService;
 import me.thirannikesh.classlink.service.classes.TimetableService;
+import me.thirannikesh.classlink.service.impl.student.OwnStudents;
 import me.thirannikesh.classlink.tenant.TenantContext;
 
 /** Every change locks the institute first, so a hall or teacher cannot be booked twice at the same moment. */
@@ -52,6 +52,7 @@ public class SessionServiceImpl implements SessionService {
 	private final ClassSessionRepository sessions;
 	private final HallRepository halls;
 	private final StudentRepository students;
+	private final OwnStudents ownStudents;
 	private final InstituteRepository institutes;
 	private final TimetableService timetable;
 	private final ClassNoticeService notices;
@@ -137,7 +138,7 @@ public class SessionServiceImpl implements SessionService {
 		LocalDateTime start = from.atStartOfDay();
 		LocalDateTime before = start.plusWeeks(1);
 		List<ClassSession> found = user.role() == Role.TEACHER ? sessions.findForTeacher(user.id(), start, before)
-				: sessions.findForStudent(findOwnStudent(user, studentId), start, before);
+				: sessions.findForStudent(ownStudents.find(user, studentId).getId(), start, before);
 		return found.stream().map(SessionResponse::of).toList();
 	}
 
@@ -146,17 +147,6 @@ public class SessionServiceImpl implements SessionService {
 	public List<ChildResponse> children(CurrentUser user) {
 		return students.findChildren(user.id()).stream().map(student -> new ChildResponse(student.getId(),
 				student.getStudentNo(), student.getFullName(), student.getGrade())).toList();
-	}
-
-	private long findOwnStudent(CurrentUser user, Long studentId) {
-		Stream<Student> own = switch (user.role()) {
-			case STUDENT -> students.findByUserId(user.id()).stream();
-			case PARENT -> students.findChildren(user.id()).stream()
-					.filter(child -> Objects.equals(child.getId(), studentId));
-			default -> Stream.empty();
-		};
-		return own.findFirst().map(Student::getId).orElseThrow(
-				() -> new ResourceNotFoundException("STUDENT_NOT_FOUND", "The student was not found"));
 	}
 
 	private ClassSession findToCancel(CurrentUser user, long sessionId, long version) {

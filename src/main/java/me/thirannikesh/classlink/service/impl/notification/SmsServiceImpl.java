@@ -9,6 +9,7 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,18 +60,32 @@ public class SmsServiceImpl implements SmsService {
 		if (messages.existsByEventKeyAndRecipient(eventKey, recipient)) {
 			return;
 		}
-		String text = SmsText.fill(type.defaultText(language), values);
 		SmsMessage message = new SmsMessage();
 		message.setEventType(type);
 		message.setEventKey(eventKey);
 		message.setRecipient(recipient);
 		message.setUserId(userId);
 		message.setLanguage(language);
-		message.setText(text);
-		message.setParts(SmsText.parts(text));
+		write(message, values);
 		message.setPriority(type.getPriority());
 		message.setNextAttemptAt(clock.instant());
 		messages.save(message);
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public boolean changeWaiting(String eventKeyStart, String recipient,
+			Function<Language, Map<String, String>> values) {
+		List<SmsMessage> waiting = messages.findByEventKeyStartingWithAndRecipientAndStatus(eventKeyStart, recipient,
+				SmsStatus.QUEUED);
+		waiting.forEach(message -> write(message, values.apply(message.getLanguage())));
+		return !waiting.isEmpty();
+	}
+
+	private static void write(SmsMessage message, Map<String, String> values) {
+		String text = SmsText.fill(message.getEventType().defaultText(message.getLanguage()), values);
+		message.setText(text);
+		message.setParts(SmsText.parts(text));
 	}
 
 	@Override

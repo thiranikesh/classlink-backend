@@ -35,7 +35,13 @@ public enum SmsEventType {
 			"{institute}: {student} ගේ {class} පන්තිය {date} සිට: {day} {time}, {hall}. පෙර: {oldDay} {oldTime}."),
 	TIMETABLE_ENDED(2, true, true,
 			"{institute}: {class} for {student} is not held on {day} {time} from {date}.",
-			"{institute}: {student} ගේ {class} පන්තිය {date} සිට {day} {time} ට නොපැවැත්වේ.");
+			"{institute}: {student} ගේ {class} පන්තිය {date} සිට {day} {time} ට නොපැවැත්වේ."),
+	MARKS_PUBLISHED(5, false, false,
+			"{institute}: marks of {student} for {exam}, {class}: {result}",
+			"{institute}: {student} ගේ {exam} ({class}) ලකුණු: {result}"),
+	MARKS_CORRECTED(5, false, false,
+			"{institute}: corrected marks of {student} for {exam}, {class}: {result}",
+			"{institute}: {student} ගේ {exam} ({class}) නිවැරදි කළ ලකුණු: {result}");
 
 	private final int priority;
 	/** Sent at any hour (SMS-7). */

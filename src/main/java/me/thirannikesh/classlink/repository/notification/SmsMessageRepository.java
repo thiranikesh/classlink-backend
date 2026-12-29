@@ -35,6 +35,11 @@ public interface SmsMessageRepository extends JpaRepository<SmsMessage, Long> {
 			order by m.priority, m.id""")
 	List<SmsMessage> findReady(Instant now, Limit limit);
 
+	/** Locked, so that the sender does not take a message while its text is changed. */
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	List<SmsMessage> findByEventKeyStartingWithAndRecipientAndStatus(String eventKeyStart, String recipient,
+			SmsStatus status);
+
 	List<SmsMessage> findByStatusAndUpdatedAtBefore(SmsStatus status, Instant time);
 
 	@Query("select coalesce(sum(m.parts), 0) from SmsMessage m where m.status in :statuses and m.createdAt >= :from")
