@@ -130,11 +130,15 @@ public class SmsServiceImpl implements SmsService {
 		return transaction.execute(status -> {
 			Instant now = clock.instant();
 			ZonedDateTime local = now.atZone(ZONE);
-			boolean daytime = !local.toLocalTime().isBefore(DAY_START) && local.toLocalTime().isBefore(DAY_END);
+			boolean testOnly = provider.isTestOnly();
+			boolean daytime = testOnly || !local.toLocalTime().isBefore(DAY_START)
+					&& local.toLocalTime().isBefore(DAY_END);
 			int limit = institutes.findById(instituteId).orElseThrow().getSmsLimit();
 			long used = usedThisMonth(local);
 
-			List<SmsMessage> ready = messages.findReady(now, Limit.of(BATCH));
+			// In test mode this also takes messages that were already waiting for the morning.
+			Instant until = testOnly ? now.plus(Duration.ofDays(1)) : now;
+			List<SmsMessage> ready = messages.findReady(until, Limit.of(BATCH));
 			for (SmsMessage message : ready) {
 				SmsEventType type = message.getEventType();
 				if (!type.isUrgent() && !daytime) {

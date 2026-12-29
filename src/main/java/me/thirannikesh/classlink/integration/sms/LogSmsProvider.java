@@ -19,4 +19,9 @@ public class LogSmsProvider implements SmsProvider {
 		log.info("SMS (not really sent) to {}: {}", recipient, text);
 		return new Result(Outcome.SENT, "log-" + UUID.randomUUID(), null);
 	}
+
+	@Override
+	public boolean isTestOnly() {
+		return true;
+	}
 }
