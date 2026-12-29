@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
@@ -17,6 +18,8 @@ import me.thirannikesh.classlink.common.LocalDates;
 import me.thirannikesh.classlink.dto.request.classes.EnrolmentRequest;
 import me.thirannikesh.classlink.dto.response.PageResponse;
 import me.thirannikesh.classlink.dto.response.classes.EnrolmentResponse;
+import me.thirannikesh.classlink.dto.response.classes.SlotResponse;
+import me.thirannikesh.classlink.dto.response.student.StudentClassResponse;
 import me.thirannikesh.classlink.entity.audit.AuditAction;
 import me.thirannikesh.classlink.entity.classes.ClassStatus;
 import me.thirannikesh.classlink.entity.classes.Enrolment;
@@ -54,6 +57,27 @@ public class EnrolmentServiceImpl implements EnrolmentService {
 		findClass(classId);
 		return PageResponse.of(enrolments.findByClass(classId, ended, LocalDates.today(clock), pageable),
 				EnrolmentServiceImpl::toResponse);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public Map<Long, List<StudentClassResponse>> findByStudents(Collection<Long> studentIds) {
+		LocalDate today = LocalDates.today(clock);
+		List<Enrolment> open = studentIds.isEmpty() ? List.of() : enrolments.findOpen(studentIds, today);
+		if (open.isEmpty()) {
+			return Map.of();
+		}
+		List<Long> classIds = open.stream().map(enrolment -> enrolment.getTuitionClass().getId()).distinct().toList();
+		Map<Long, List<SlotResponse>> times = slots.findCurrent(classIds, today).stream()
+				.collect(Collectors.groupingBy(slot -> slot.getTuitionClass().getId(),
+						Collectors.mapping(SlotResponse::of, Collectors.toList())));
+		return open.stream().collect(Collectors.groupingBy(enrolment -> enrolment.getStudent().getId(),
+				Collectors.mapping(enrolment -> {
+					TuitionClass tuitionClass = enrolment.getTuitionClass();
+					return new StudentClassResponse(enrolment.getId(), tuitionClass.getId(), tuitionClass.getName(),
+							enrolment.getStartDate(), enrolment.getEndDate(),
+							times.getOrDefault(tuitionClass.getId(), List.of()));
+				}, Collectors.toList())));
 	}
 
 	@Override

@@ -23,7 +23,6 @@ import me.thirannikesh.classlink.entity.account.Role;
 import me.thirannikesh.classlink.entity.account.UserAccount;
 import me.thirannikesh.classlink.entity.audit.AuditAction;
 import me.thirannikesh.classlink.entity.classes.ClassStatus;
-import me.thirannikesh.classlink.entity.classes.TimetableSlot;
 import me.thirannikesh.classlink.entity.classes.TuitionClass;
 import me.thirannikesh.classlink.exception.ConflictException;
 import me.thirannikesh.classlink.exception.ResourceNotFoundException;
@@ -156,7 +155,7 @@ public class ClassServiceImpl implements ClassService {
 		List<Long> ids = found.stream().map(TuitionClass::getId).toList();
 		Map<Long, List<SlotResponse>> times = slots.findCurrent(ids, today).stream()
 				.collect(Collectors.groupingBy(slot -> slot.getTuitionClass().getId(),
-						Collectors.mapping(ClassServiceImpl::toResponse, Collectors.toList())));
+						Collectors.mapping(SlotResponse::of, Collectors.toList())));
 		Map<Long, Long> seats = enrolments.countSeats(ids, today).stream().collect(
 				Collectors.toMap(EnrolmentRepository.SeatCount::getClassId, EnrolmentRepository.SeatCount::getSeats));
 		return found.stream()
@@ -165,11 +164,5 @@ public class ClassServiceImpl implements ClassService {
 						item.getMonthlyFee(), item.getCapacity(), seats.getOrDefault(item.getId(), 0L),
 						item.getStartDate(), item.getStatus(), times.getOrDefault(item.getId(), List.of())))
 				.toList();
-	}
-
-	private static SlotResponse toResponse(TimetableSlot slot) {
-		return new SlotResponse(slot.getId(), slot.getDayOfWeek(), slot.getStartTime(), slot.getEndTime(),
-				slot.getHall().getId(), slot.getHall().getName(), slot.getHall().getCapacity(), slot.getValidFrom(),
-				slot.getValidTo());
 	}
 }

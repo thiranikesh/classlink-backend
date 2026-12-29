@@ -1,6 +1,8 @@
 package me.thirannikesh.classlink.classes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -86,6 +88,31 @@ class EnrolmentTests extends ClassTestBase {
 			}
 		}).toList();
 		assertThat(results).containsExactlyInAnyOrder(201, 201, 409, 409, 409, 409);
+	}
+
+	@Test
+	void aStudentShowsTheirClassesAndHalls() throws Exception {
+		long maths = newClass("Maths 10", teacher, 30);
+		addSlot(maths, DAY, "16:00", "18:00", hall).andExpect(status().isCreated());
+		long science = newClass("Science 10", newTeacher(), 30);
+		long nimal = newStudent("Nimal");
+		long amara = newStudent("Amara");
+		enrol(science, nimal, false).andExpect(status().isCreated());
+		long enrolment = id(enrol(maths, nimal, false));
+
+		mvc.perform(as(office, get("/api/v1/students"))).andExpect(status().isOk())
+				.andExpect(jsonPath("$.items[?(@.id == " + nimal + ")].classes[*].className", contains("Maths 10", "Science 10")))
+				.andExpect(jsonPath("$.items[?(@.id == " + nimal + ")].classes[*].slots[*].hallName", contains("Main hall")))
+				.andExpect(jsonPath("$.items[?(@.id == " + amara + ")].classes[*]", empty()));
+		end(maths, enrolment, TODAY).andExpect(status().isOk());
+		mvc.perform(as(office, get("/api/v1/students/" + nimal)))
+				.andExpect(jsonPath("$.classes[*].className", contains("Science 10")));
+
+		// The same page of another institute has none of this.
+		use(newInstitute());
+		newStudent("Other");
+		mvc.perform(as(office, get("/api/v1/students"))).andExpect(jsonPath("$.items.length()").value(1))
+				.andExpect(jsonPath("$.items[0].classes.length()").value(0));
 	}
 
 	@Test
