@@ -24,6 +24,7 @@ public record SettingsRequest(
 		@NotNull @Min(5) @Max(180) Integer absentAfterMin,
 		@NotNull Boolean showRank,
 		@NotNull @Min(0) @Max(100) Integer attendanceAlertRate,
+		@NotNull Boolean studentAiEnabled,
 		@NotNull @Min(0) @Max(100) Integer studentAiDailyLimit,
 		@NotNull Boolean paymentSmsEnabled,
 		@NotEmpty @Size(max = 10) List<@Valid @NotNull Grade> grades) {

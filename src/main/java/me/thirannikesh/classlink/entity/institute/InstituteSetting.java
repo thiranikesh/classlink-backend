@@ -40,6 +40,10 @@ public class InstituteSetting extends TenantEntity {
 	@Column(nullable = false)
 	private int attendanceAlertRate = 75;
 
+	/** Off until the owner decides that students may use the AI. */
+	@Column(nullable = false)
+	private boolean studentAiEnabled = false;
+
 	/** Five, not the 20 in the spec, because all institutes share the free AI allowance. */
 	@Column(nullable = false)
 	private int studentAiDailyLimit = 5;

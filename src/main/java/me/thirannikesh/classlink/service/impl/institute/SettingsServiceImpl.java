@@ -65,6 +65,7 @@ public class SettingsServiceImpl implements SettingsService {
 		setting.setAbsentAfterMin(request.absentAfterMin());
 		setting.setShowRank(request.showRank());
 		setting.setAttendanceAlertRate(request.attendanceAlertRate());
+		setting.setStudentAiEnabled(request.studentAiEnabled());
 		setting.setStudentAiDailyLimit(request.studentAiDailyLimit());
 		setting.setPaymentSmsEnabled(request.paymentSmsEnabled());
 		// The version covers the whole form, so it must rise even when only a grade or the name changed.
@@ -122,6 +123,7 @@ public class SettingsServiceImpl implements SettingsService {
 		values.put("absentAfterMin", response.absentAfterMin());
 		values.put("showRank", response.showRank());
 		values.put("attendanceAlertRate", response.attendanceAlertRate());
+		values.put("studentAiEnabled", response.studentAiEnabled());
 		values.put("studentAiDailyLimit", response.studentAiDailyLimit());
 		values.put("paymentSmsEnabled", response.paymentSmsEnabled());
 		values.put("grades", response.grades().stream()
@@ -134,7 +136,7 @@ public class SettingsServiceImpl implements SettingsService {
 				institute.getAddress(), institute.getContactPhone(), institute.getReceiptFooter(), institute.getLogoPath() != null,
 				setting.getJoinFeeRule(), setting.getDueDay(), setting.getLateAfterMin(),
 				setting.getAbsentAfterMin(), setting.isShowRank(), setting.getAttendanceAlertRate(),
-				setting.getStudentAiDailyLimit(), setting.isPaymentSmsEnabled(),
+				setting.isStudentAiEnabled(), setting.getStudentAiDailyLimit(), setting.isPaymentSmsEnabled(),
 				grades.findAllByOrderByMinPercentageDesc().stream()
 						.map(grade -> new SettingsResponse.Grade(grade.getGrade(), grade.getMinPercentage()))
 						.toList());

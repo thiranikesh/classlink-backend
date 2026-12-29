@@ -12,6 +12,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
+import me.thirannikesh.classlink.entity.classes.TuitionClass;
 import me.thirannikesh.classlink.entity.exam.Exam;
 import me.thirannikesh.classlink.entity.onlinetest.OnlineTest;
 import me.thirannikesh.classlink.entity.student.Student;
@@ -38,6 +39,17 @@ public interface OnlineTestRepository extends JpaRepository<OnlineTest, Long> {
 				or exists (select m.id from ExamMark m where m.exam = t.exam and m.student = :student))
 			order by t.closesAt desc, t.id desc""")
 	Page<OnlineTest> findForStudent(Student student, Instant now, LocalDate today, Pageable pageable);
+
+	/** A test in the class, or in another class of the student with the same subject, that is open or closed after closedAfter. */
+	@Query("""
+			select count(t) > 0 from OnlineTest t
+			where t.status = me.thirannikesh.classlink.entity.onlinetest.TestStatus.OPENED
+			and t.opensAt <= :now and t.closesAt > :closedAfter
+			and (t.tuitionClass = :tuitionClass or (lower(t.tuitionClass.subject) = lower(:#{#tuitionClass.subject})
+				and exists (select e.id from Enrolment e where e.student = :student and e.tuitionClass = t.tuitionClass
+					and e.startDate <= :today and (e.endDate is null or e.endDate > :today))))""")
+	boolean isTestOpen(TuitionClass tuitionClass, Student student, Instant now, Instant closedAfter,
+			LocalDate today);
 
 	/** Deliberately not limited to one institute: it tells the marking job which institutes have work. */
 	@Query(nativeQuery = true, value = """
