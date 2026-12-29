@@ -2,6 +2,7 @@ package me.thirannikesh.classlink.classes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -75,7 +76,7 @@ class AiQuestionTests extends ClassTestBase {
 		ArgumentCaptor<String> prompt = ArgumentCaptor.forClass(String.class);
 		ArgumentCaptor<String> rules = ArgumentCaptor.forClass(String.class);
 		ArgumentCaptor<Map<String, Object>> schema = ArgumentCaptor.captor();
-		verify(aiProvider).ask(eq(Medium.SINHALA), rules.capture(), prompt.capture(), schema.capture());
+		verify(aiProvider).ask(eq(Medium.SINHALA), rules.capture(), prompt.capture(), schema.capture(), anyInt());
 		assertThat(rules.getValue()).contains("පාසල් පෙළපොත්");
 		assertThat(JsonPath.<Map<String, Object>>read(schema.getValue(), "$.properties.questions.items.properties").keySet())
 				.containsExactly("question", "explanation", "correctAnswer", "wrongAnswer1", "wrongAnswer2", "wrongAnswer3");
@@ -90,7 +91,7 @@ class AiQuestionTests extends ClassTestBase {
 
 	@Test
 	void failuresAreNotCounted() throws Exception {
-		when(aiProvider.ask(any(), any(), any(), any())).thenThrow(new ExternalServiceException("AI_UNAVAILABLE", "No answer"));
+		when(aiProvider.ask(any(), any(), any(), any(), anyInt())).thenThrow(new ExternalServiceException("AI_UNAVAILABLE", "No answer"));
 		suggest(teacherToken, 10).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"));
 		assertThat(count("ai_usage where institute_id = ?", institute.getId())).isZero();
 	}
@@ -101,7 +102,7 @@ class AiQuestionTests extends ClassTestBase {
 		suggest(teacherToken, 10).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("AI_NO_QUESTIONS"));
 		int counted = count("ai_usage where institute_id = ?", institute.getId());
 		for (String unreadable : new String[] { "{\"questions\": [", "", "null", "{}" }) {
-			when(aiProvider.ask(any(), any(), any(), any())).thenReturn(new AiProvider.Answer(unreadable, 1, 1));
+			when(aiProvider.ask(any(), any(), any(), any(), anyInt())).thenReturn(new AiProvider.Answer(unreadable, 1, 1));
 			suggest(teacherToken, 10).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value("AI_UNAVAILABLE"));
 		}
 		assertThat(count("ai_usage where institute_id = ?", institute.getId())).isEqualTo(counted);
@@ -138,7 +139,7 @@ class AiQuestionTests extends ClassTestBase {
 
 	@Test
 	void oneTeacherCannotKeepTheAiBusy() throws Exception {
-		when(aiProvider.ask(any(), any(), any(), any())).thenThrow(new ExternalServiceException("AI_UNAVAILABLE", "No answer"));
+		when(aiProvider.ask(any(), any(), any(), any(), anyInt())).thenThrow(new ExternalServiceException("AI_UNAVAILABLE", "No answer"));
 		for (int i = 0; i < 5; i++) {
 			suggest(teacherToken, 10).andExpect(status().isServiceUnavailable());
 		}
@@ -147,7 +148,7 @@ class AiQuestionTests extends ClassTestBase {
 
 	@Test
 	void theAiIsNotCalledInsideATransaction() throws Exception {
-		when(aiProvider.ask(any(), any(), any(), any())).thenAnswer(call -> {
+		when(aiProvider.ask(any(), any(), any(), any(), anyInt())).thenAnswer(call -> {
 			assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
 			return new AiProvider.Answer("{\"questions\": [%s]}".formatted(question("New?", "right", "a", "b", "c")), 1, 1);
 		});
@@ -164,7 +165,7 @@ class AiQuestionTests extends ClassTestBase {
 		suggest(teacherToken, 11).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 		mvc.perform(json(as(teacherToken, post("/api/v1/tests/" + test + "/open")), "{\"version\": 0}")).andExpect(status().isOk());
 		suggest(teacherToken, 10).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TEST_OPENED"));
-		verify(aiProvider, never()).ask(any(), any(), any(), any());
+		verify(aiProvider, never()).ask(any(), any(), any(), any(), anyInt());
 		assertThat(count("ai_usage where institute_id = ?", institute.getId())).isZero();
 	}
 
@@ -178,7 +179,7 @@ class AiQuestionTests extends ClassTestBase {
 	}
 
 	private void answer(String... questions) {
-		when(aiProvider.ask(any(), any(), any(), any()))
+		when(aiProvider.ask(any(), any(), any(), any(), anyInt()))
 				.thenReturn(new AiProvider.Answer("{\"questions\": [%s]}".formatted(String.join(",", questions)), 10, 20));
 	}
 
