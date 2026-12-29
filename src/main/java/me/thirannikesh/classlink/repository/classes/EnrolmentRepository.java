@@ -40,6 +40,13 @@ public interface EnrolmentRepository extends JpaRepository<Enrolment, Long> {
 			and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))""")
 	boolean isEnrolled(Student student, TuitionClass tuitionClass, LocalDate day);
 
+	/** The student is found by their login. Unlike an open enrolment, this one must have begun. */
+	@Query("""
+			select count(e) > 0 from Enrolment e
+			where e.student.user.id = :userId and e.tuitionClass = :tuitionClass and e.startDate <= :day
+			and (e.endDate is null or e.endDate > :day)""")
+	boolean attends(Long userId, TuitionClass tuitionClass, LocalDate day);
+
 	@Query("select e from Enrolment e where e.student = :student and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))")
 	List<Enrolment> findOpen(Student student, LocalDate day);
 
