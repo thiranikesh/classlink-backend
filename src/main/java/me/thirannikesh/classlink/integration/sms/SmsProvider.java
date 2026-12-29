@@ -14,4 +14,9 @@ public interface SmsProvider {
 	}
 
 	Result send(String recipient, String text);
+
+	/** True when messages never reach a phone, so there is no need to wait for daytime. */
+	default boolean isTestOnly() {
+		return false;
+	}
 }

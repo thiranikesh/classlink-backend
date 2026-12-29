@@ -115,23 +115,38 @@ class ExamTests extends ClassTestBase {
 		results(studentToken(amara), null).andExpect(jsonPath("$.items.length()").value(0));
 
 		change(post("/api/v1/exams/" + exam + "/publish/preview"), "{\"version\": 2}").andExpect(status().isOk())
-				.andExpect(jsonPath("$.messages").value(4)).andExpect(jsonPath("$.text").isString());
+				.andExpect(jsonPath("$.messages").value(4)).andExpect(jsonPath("$.text", containsString(loginLink())));
 		assertThat(messages("MARKS_PUBLISHED")).isZero();
 		publish(2).andExpect(status().isOk()).andExpect(jsonPath("$.exam.status").value("PUBLISHED"));
 		assertThat(messages("MARKS_PUBLISHED")).isEqualTo(4);
 		// The mother has two children in the class, and hears about each of them.
 		assertThat(jdbc.queryForList("select text from sms_message where recipient = ? and event_type = 'MARKS_PUBLISHED' "
 				+ "order by text", String.class, mother)).containsExactly(
-						"Test Institute: marks of Amara for Term test, Maths 10: 90/100 (A)",
-						"Test Institute: marks of Dilini for Term test, Maths 10: Absent");
+						"Test Institute: marks of Amara for Term test, Maths 10: 90/100 (A) Log in: " + loginLink(),
+						"Test Institute: marks of Dilini for Term test, Maths 10: Absent Log in: " + loginLink());
 		// The messages are still waiting, so a correction changes them instead of sending the old marks first.
 		correct(teacherToken, amara, 3, "91.5", "One more mark", true).andExpect(status().isOk());
 		assertThat(messages("MARKS_CORRECTED")).isZero();
-		assertThat(count("sms_message where recipient = ? and text like '%Amara%: 91.5/100 (A)'", mother)).isEqualTo(1);
+		assertThat(count("sms_message where recipient = ? and text like ?", mother,
+				"%Amara%: 91.5/100 (A) Log in: " + loginLink())).isEqualTo(1);
 
 		publish(4).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EXAM_PUBLISHED"));
 		save(4, mark(amara, "10")).andExpect(jsonPath("$.code").value("EXAM_PUBLISHED"));
 		mvc.perform(as(teacherToken, delete("/api/v1/exams/" + exam))).andExpect(status().isConflict());
+	}
+
+	@Test
+	void theLoginLinkIsInTheParentsLanguageAndOnlyForThoseWithALogin() throws Exception {
+		jdbc.update("update user_account set language = 'SI' where mobile = ? and role = 'PARENT'", mother);
+		jdbc.update("update parent set user_id = null where institute_id = ? and mobile <> ?", institute.getId(), mother);
+		saveAllAndPublish();
+		// Other tests share this database and expect every parent to have a login.
+		jdbc.update("update parent p join user_account u on u.institute_id = p.institute_id and u.username = p.mobile "
+				+ "and u.role = 'PARENT' set p.user_id = u.id where p.user_id is null");
+		assertThat(count("sms_message where recipient = ? and text like ?", mother, "%(A) පිවිසෙන්න: " + loginLink())).isEqualTo(1);
+		assertThat(messages("MARKS_PUBLISHED")).isEqualTo(4);
+		assertThat(count("sms_message where institute_id = ? and event_type = 'MARKS_PUBLISHED' and recipient <> ? "
+				+ "and text like '%http%'", institute.getId(), mother)).isZero();
 	}
 
 	@Test
@@ -273,6 +288,10 @@ class ExamTests extends ClassTestBase {
 		long earlier = newExam(teacherToken, maths, "Earlier", TODAY.minusDays(3), 100);
 		mvc.perform(as(teacherToken, get("/api/v1/exams/" + earlier)))
 				.andExpect(jsonPath("$.students[*].fullName", contains("Dilini")));
+	}
+
+	private String loginLink() {
+		return "http://" + institute.getCode() + ".localhost:5173/login";
 	}
 
 	private void saveAllAndPublish() throws Exception {
