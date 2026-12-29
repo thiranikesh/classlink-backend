@@ -151,10 +151,12 @@ public class StudentQuestionServiceImpl implements StudentQuestionService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public PageResponse<ClassQuestionResponse> findByClass(CurrentUser user, long classId, Pageable pageable) {
+	public PageResponse<ClassQuestionResponse> findByClass(CurrentUser user, long classId, Long studentId,
+			Pageable pageable) {
 		classes.findById(classId).filter(found -> teaches(user, found))
 				.orElseThrow(StudentQuestionServiceImpl::classNotFound);
-		return PageResponse.of(questions.findByClass(classId, plain(pageable)), StudentQuestionServiceImpl::toClass);
+		return PageResponse.of(questions.findByClass(classId, studentId, plain(pageable)),
+				StudentQuestionServiceImpl::toClass);
 	}
 
 	@Override

@@ -22,7 +22,8 @@ public interface StudentQuestionService {
 	/** The student thinks the answer is wrong. */
 	OwnQuestionResponse report(CurrentUser user, long id);
 
-	PageResponse<ClassQuestionResponse> findByClass(CurrentUser user, long classId, Pageable pageable);
+	/** Give a student to see only their questions. */
+	PageResponse<ClassQuestionResponse> findByClass(CurrentUser user, long classId, Long studentId, Pageable pageable);
 
 	ClassQuestionResponse correct(CurrentUser user, long id, CorrectionRequest request);
 }

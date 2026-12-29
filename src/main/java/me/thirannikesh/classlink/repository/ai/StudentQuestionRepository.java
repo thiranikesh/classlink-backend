@@ -22,11 +22,16 @@ public interface StudentQuestionRepository extends JpaRepository<StudentQuestion
 	@Query("select q from StudentQuestion q where q.id = :id and q.student.user.id = :userId")
 	Optional<StudentQuestion> findOwnById(Long id, Long userId);
 
-	/** Reported answers that wait for the teacher come first. */
+	/** Reported answers that wait for the teacher come first. Give a student to see only theirs. */
 	@Query(value = """
-			select q from StudentQuestion q join fetch q.student where q.tuitionClass.id = :classId
+			select q from StudentQuestion q join fetch q.student
+			where q.tuitionClass.id = :classId and (:studentId is null or q.student.id = :studentId)
 			order by case when q.reportedAt is not null and q.correction is null then 0 else 1 end,
 			q.createdAt desc, q.id desc""",
-			countQuery = "select count(q) from StudentQuestion q where q.tuitionClass.id = :classId")
-	Page<StudentQuestion> findByClass(Long classId, Pageable pageable);
+			countQuery = """
+			select count(q) from StudentQuestion q
+			where q.tuitionClass.id = :classId and (:studentId is null or q.student.id = :studentId)""")
+	Page<StudentQuestion> findByClass(Long classId, Long studentId, Pageable pageable);
+
+	long countByTuitionClassIdAndStudentId(Long classId, Long studentId);
 }

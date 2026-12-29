@@ -3,6 +3,7 @@ package me.thirannikesh.classlink.repository.classes;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -59,6 +60,14 @@ public interface EnrolmentRepository extends JpaRepository<Enrolment, Long> {
 			where e.student.id in :studentIds and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate))
 			order by c.name, e.id""")
 	List<Enrolment> findOpen(Collection<Long> studentIds, LocalDate day);
+
+	/** A student who is or was in the class on that day. */
+	@Query("""
+			select st from Student st
+			where st.id = :studentId and exists (select e.id from Enrolment e
+				where e.student = st and e.tuitionClass.id = :classId and e.startDate <= :day
+				and (e.endDate is null or e.endDate > e.startDate))""")
+	Optional<Student> findStudentOf(Long classId, Long studentId, LocalDate day);
 
 	/** Students enrolled on any of these days. */
 	@Query("""
