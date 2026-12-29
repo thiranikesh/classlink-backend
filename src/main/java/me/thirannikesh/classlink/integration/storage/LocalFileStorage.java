@@ -32,6 +32,8 @@ public class LocalFileStorage implements FileStorage {
 			Files.write(file, content);
 			return path;
 		} catch (IOException ex) {
+			// For example a full disk, which a half-written file would only make worse.
+			delete(path);
 			throw new UncheckedIOException("Could not save " + path, ex);
 		}
 	}
