@@ -77,7 +77,10 @@ class InstituteAdminTests extends IntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[0].oldValues.joinFeeRule").value("PRO_RATA"))
 				.andExpect(jsonPath("$.items[0].newValues.joinFeeRule").value("FREE_JOIN_MONTH"))
-				.andExpect(jsonPath("$.items[0].actorRole").value("OWNER"));
+				.andExpect(jsonPath("$.items[0].actorRole").value("OWNER"))
+				// Students may not ask the AI until the owner turns it on.
+				.andExpect(jsonPath("$.items[2].oldValues.studentAiEnabled").value(false))
+				.andExpect(jsonPath("$.items[2].newValues.studentAiEnabled").value(true));
 	}
 
 	@Test
@@ -247,7 +250,7 @@ class InstituteAdminTests extends IntegrationTest {
 		return mvc.perform(json(as(token, put("/api/v1/settings")), """
 				{"version": %d, "name": "New name", "address": "Kandy", "contactPhone": "0812345678",
 				 "receiptFooter": "Thank you", "joinFeeRule": "%s", "dueDay": 10, "lateAfterMin": 15,
-				 "absentAfterMin": %d, "showRank": true, "attendanceAlertRate": 75, "studentAiDailyLimit": 5,
+				 "absentAfterMin": %d, "showRank": true, "attendanceAlertRate": 75, "studentAiEnabled": true, "studentAiDailyLimit": 5,
 				 "paymentSmsEnabled": false, "grades": %s}""".formatted(version, rule, absentAfter, gradeList)));
 	}
 

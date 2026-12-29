@@ -9,10 +9,11 @@ public interface AiProvider {
 
 	/**
 	 * Asks for an answer as JSON of the given schema. The language decides which model is used.
+	 * Free accounts have a limit of tokens a minute that includes the most an answer may use, so ask for no more than needed.
 	 *
 	 * @throws me.thirannikesh.classlink.exception.ClassLinkException when there is no usable answer
 	 */
-	Answer ask(Medium language, String instructions, String content, Map<String, Object> schema);
+	Answer ask(Medium language, String instructions, String content, Map<String, Object> schema, int maxTokens);
 
 	record Answer(String json, int tokensIn, int tokensOut) {
 	}

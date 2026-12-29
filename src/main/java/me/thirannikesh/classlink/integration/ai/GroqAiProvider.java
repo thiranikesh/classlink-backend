@@ -5,6 +5,8 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +20,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 import me.thirannikesh.classlink.entity.classes.Medium;
-import me.thirannikesh.classlink.exception.BusinessRuleException;
+import me.thirannikesh.classlink.exception.AnswerTooLongException;
 import me.thirannikesh.classlink.exception.ClassLinkException;
 import me.thirannikesh.classlink.exception.ExternalServiceException;
 import me.thirannikesh.classlink.exception.LimitReachedException;
@@ -30,8 +32,7 @@ public class GroqAiProvider implements AiProvider {
 
 	private static final Logger log = LoggerFactory.getLogger(GroqAiProvider.class);
 
-	/** With the question itself, this stays below the 8,000 tokens a minute of a free account. */
-	private static final int MAX_TOKENS = 6500;
+	private static final Pattern ERROR_CODE = Pattern.compile("\"code\"\\s*:\\s*\"(\\w{1,60})\"");
 
 	private final RestClient client;
 	private final String key;
@@ -60,7 +61,7 @@ public class GroqAiProvider implements AiProvider {
 	}
 
 	@Override
-	public Answer ask(Medium language, String instructions, String content, Map<String, Object> schema) {
+	public Answer ask(Medium language, String instructions, String content, Map<String, Object> schema, int maxTokens) {
 		if (key.isEmpty()) {
 			throw notSetUp();
 		}
@@ -69,7 +70,7 @@ public class GroqAiProvider implements AiProvider {
 				"model", chosen,
 				"messages", List.of(Map.of("role", "system", "content", instructions),
 						Map.of("role", "user", "content", content)),
-				"max_completion_tokens", MAX_TOKENS,
+				"max_completion_tokens", maxTokens,
 				"response_format", Map.of("type", "json_schema",
 						"json_schema", Map.of("name", "answer", "strict", true, "schema", schema))));
 		request.putAll(reasoning(chosen));
@@ -85,15 +86,18 @@ public class GroqAiProvider implements AiProvider {
 		}
 		JsonNode choice = response == null ? null : response.path("choices").path(0);
 		if (choice != null && "length".equals(choice.path("finish_reason").asString(""))) {
-			throw new BusinessRuleException("AI_TOO_LONG", "The answer was too long. Ask for less at once");
+			throw new AnswerTooLongException(tokens(response, "prompt_tokens"), tokens(response, "completion_tokens"));
 		}
 		if (choice == null || !"stop".equals(choice.path("finish_reason").asString(""))) {
 			log.warn("Groq gave no complete answer");
 			throw unavailable();
 		}
-		JsonNode usage = response.path("usage");
-		return new Answer(choice.path("message").path("content").asString(""), usage.path("prompt_tokens").asInt(0),
-				usage.path("completion_tokens").asInt(0));
+		return new Answer(choice.path("message").path("content").asString(""), tokens(response, "prompt_tokens"),
+				tokens(response, "completion_tokens"));
+	}
+
+	private static int tokens(JsonNode response, String name) {
+		return response.path("usage").path(name).asInt(0);
 	}
 
 	/** The models differ here. Others answer directly, because their thinking would use up the tokens of the answer. */
@@ -104,7 +108,8 @@ public class GroqAiProvider implements AiProvider {
 
 	private static ClassLinkException refused(RestClientResponseException ex) {
 		int status = ex.getStatusCode().value();
-		log.warn("Groq refused the request with status {}: {}", status, ex.getResponseBodyAsString());
+		// Never the whole body: it can hold what the AI wrote about a student's question.
+		log.warn("Groq refused the request with status {} and code {}", status, errorCode(ex));
 		if (status == 401 || status == 403) {
 			return notSetUp();
 		}
@@ -112,6 +117,11 @@ public class GroqAiProvider implements AiProvider {
 			return new LimitReachedException("AI_BUSY", "The AI is busy. Try again in a minute", retryAfter(ex));
 		}
 		return unavailable();
+	}
+
+	private static String errorCode(RestClientResponseException ex) {
+		Matcher code = ERROR_CODE.matcher(ex.getResponseBodyAsString());
+		return code.find() ? code.group(1) : "unknown";
 	}
 
 	private static Duration retryAfter(RestClientResponseException ex) {

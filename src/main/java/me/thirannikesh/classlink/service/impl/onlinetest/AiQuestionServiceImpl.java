@@ -25,6 +25,7 @@ import me.thirannikesh.classlink.entity.classes.Medium;
 import me.thirannikesh.classlink.entity.onlinetest.OnlineTest;
 import me.thirannikesh.classlink.entity.onlinetest.TestQuestion;
 import me.thirannikesh.classlink.entity.onlinetest.TestStatus;
+import me.thirannikesh.classlink.exception.AnswerTooLongException;
 import me.thirannikesh.classlink.exception.BusinessRuleException;
 import me.thirannikesh.classlink.exception.ConflictException;
 import me.thirannikesh.classlink.exception.ExternalServiceException;
@@ -44,6 +45,9 @@ import tools.jackson.databind.json.JsonMapper;
 public class AiQuestionServiceImpl implements AiQuestionService {
 
 	private static final Logger log = LoggerFactory.getLogger(AiQuestionServiceImpl.class);
+
+	/** With the instructions, this stays below the 8,000 tokens a minute of a free account. */
+	private static final int MAX_TOKENS = 6500;
 
 	/** A single question is chosen from a few, so that one the test already has can be skipped. */
 	private static final int SPARE = 2;
@@ -128,8 +132,11 @@ public class AiQuestionServiceImpl implements AiQuestionService {
 		List<Suggestion> suggestions;
 		try {
 			answer = provider.ask(request.language(),
-					request.language() == Medium.SINHALA ? INSTRUCTIONS + SINHALA : INSTRUCTIONS, prompt(context, request), SCHEMA);
+					request.language() == Medium.SINHALA ? INSTRUCTIONS + SINHALA : INSTRUCTIONS, prompt(context, request), SCHEMA, MAX_TOKENS);
 			suggestions = read(answer.json());
+		} catch (AnswerTooLongException ex) {
+			usage.finish(usageId, ex.getTokensIn(), ex.getTokensOut());
+			throw ex;
 		} catch (RuntimeException ex) {
 			usage.cancel(usageId);
 			throw ex;

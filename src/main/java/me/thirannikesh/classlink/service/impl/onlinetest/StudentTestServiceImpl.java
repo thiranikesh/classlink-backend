@@ -43,7 +43,7 @@ import me.thirannikesh.classlink.service.onlinetest.StudentTestService;
 public class StudentTestServiceImpl implements StudentTestService {
 
 	/** An answer sent in the last second may arrive a little late on a slow connection. */
-	static final Duration GRACE = Duration.ofSeconds(10);
+	public static final Duration GRACE = Duration.ofSeconds(10);
 
 	private final OnlineTestRepository tests;
 	private final TestAttemptRepository attempts;
