@@ -94,7 +94,7 @@ class SmsServiceTests extends IntegrationTest {
 		answer(new Result(Outcome.SENT, "ref-1", null));
 		TenantContext.runAs(institute.getId(), () -> transaction.executeWithoutResult(status -> sms.queue(
 				SmsEventType.MARKS_PUBLISHED, "marks:1", mobile, null, Language.EN,
-				Map.of("institute", "Test", "student", "Amara", "exam", "Term test", "class", "Maths", "result", "80"))));
+				Map.of("institute", "Test", "student", "Amara", "exam", "Term test", "class", "Maths", "result", "80", "login", ""))));
 		jdbc.update("update sms_message set next_attempt_at = now() + interval 10 hour where recipient = ?", mobile);
 		sms.sendWaiting();
 		verify(smsProvider, never()).send(eq(mobile), any());

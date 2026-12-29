@@ -10,11 +10,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
+import me.thirannikesh.classlink.common.InstituteAddresses;
 import me.thirannikesh.classlink.dto.response.classes.NoticeResponse;
 import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.exam.Exam;
 import me.thirannikesh.classlink.entity.exam.ExamMark;
 import me.thirannikesh.classlink.entity.institute.GradeBoundary;
+import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.notification.SmsEventType;
 import me.thirannikesh.classlink.entity.student.Parent;
 import me.thirannikesh.classlink.entity.student.StudentParent;
@@ -33,6 +35,7 @@ public class ExamNotices {
 	private final InstituteRepository institutes;
 	private final GradeBoundaryRepository grades;
 	private final SmsService sms;
+	private final InstituteAddresses addresses;
 
 	private record Message(ExamMark mark, Parent parent) {
 
@@ -42,7 +45,7 @@ public class ExamNotices {
 	}
 
 	public void sendPublished(List<ExamMark> marks) {
-		String institute = instituteName();
+		Institute institute = institute();
 		List<GradeBoundary> boundaries = grades.findAllByOrderByMinPercentageDesc();
 		for (Message message : findMessages(marks)) {
 			queue(SmsEventType.MARKS_PUBLISHED, "published", message, institute, boundaries);
@@ -54,23 +57,23 @@ public class ExamNotices {
 	 * that nobody is told marks that are already known to be wrong. Others are told only when asked.
 	 */
 	public void sendCorrected(ExamMark mark, long version, boolean tellOthers) {
-		String institute = instituteName();
+		Institute institute = institute();
 		List<GradeBoundary> boundaries = grades.findAllByOrderByMinPercentageDesc();
 		for (Message message : findMessages(List.of(mark))) {
 			boolean waiting = sms.changeWaiting(eventKey(mark), message.parent().getMobile(),
-					language -> values(mark, institute, boundaries, language));
+					language -> values(message, institute, boundaries, language));
 			if (tellOthers && !waiting) {
 				queue(SmsEventType.MARKS_CORRECTED, "corrected:" + version, message, institute, boundaries);
 			}
 		}
 	}
 
-	private void queue(SmsEventType type, String event, Message message, String institute,
+	private void queue(SmsEventType type, String event, Message message, Institute institute,
 			List<GradeBoundary> boundaries) {
 		Parent parent = message.parent();
 		sms.queue(type, eventKey(message.mark()) + event, parent.getMobile(),
 				parent.getUser() == null ? null : parent.getUser().getId(), message.language(),
-				values(message.mark(), institute, boundaries, message.language()));
+				values(message, institute, boundaries, message.language()));
 	}
 
 	/** Every message about one student's marks in one exam starts with this. */
@@ -85,13 +88,13 @@ public class ExamNotices {
 		if (messages.isEmpty()) {
 			return new NoticeResponse(0, 0, null);
 		}
-		String institute = instituteName();
+		Institute institute = institute();
 		List<GradeBoundary> boundaries = grades.findAllByOrderByMinPercentageDesc();
 		int parts = messages.stream().mapToInt(message -> SmsText.parts(SmsText.fill(
 				type.defaultText(message.language()),
-				values(message.mark(), institute, boundaries, message.language())))).sum();
+				values(message, institute, boundaries, message.language())))).sum();
 		return new NoticeResponse(messages.size(), parts, SmsText.fill(type.defaultText(language),
-				values(messages.get(0).mark(), institute, boundaries, language)));
+				values(messages.get(0), institute, boundaries, language)));
 	}
 
 	private static List<Message> findMessages(List<ExamMark> marks) {
@@ -106,8 +109,9 @@ public class ExamNotices {
 		return messages;
 	}
 
-	private static Map<String, String> values(ExamMark mark, String institute, List<GradeBoundary> boundaries,
+	private Map<String, String> values(Message message, Institute institute, List<GradeBoundary> boundaries,
 			Language language) {
+		ExamMark mark = message.mark();
 		Exam exam = mark.getExam();
 		String result;
 		if (mark.isAbsent()) {
@@ -117,11 +121,14 @@ public class ExamNotices {
 			result = mark.getMarks().stripTrailingZeros().toPlainString() + "/" + exam.getTotalMarks()
 					+ (grade == null ? "" : " (" + grade + ")");
 		}
-		return Map.of("institute", institute, "student", mark.getStudent().getFullName(), "exam", exam.getTitle(),
-				"class", exam.getTuitionClass().getName(), "result", result);
+		// A parent without a login could not use the link.
+		String login = message.parent().getUser() == null ? ""
+				: (language == Language.SI ? " පිවිසෙන්න: " : " Log in: ") + addresses.of(institute.getCode(), "/login");
+		return Map.of("institute", institute.getName(), "student", mark.getStudent().getFullName(), "exam", exam.getTitle(),
+				"class", exam.getTuitionClass().getName(), "result", result, "login", login);
 	}
 
-	private String instituteName() {
-		return institutes.findById(TenantContext.require()).orElseThrow().getName();
+	private Institute institute() {
+		return institutes.findById(TenantContext.require()).orElseThrow();
 	}
 }
