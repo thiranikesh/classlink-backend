@@ -63,8 +63,9 @@ public class StudentQuestionController {
 	@GetMapping("/classes/{classId}/questions")
 	@PreAuthorize("hasRole('TEACHER')")
 	PageResponse<ClassQuestionResponse> findByClass(@AuthenticationPrincipal CurrentUser user,
-			@PathVariable long classId, @PageableDefault(size = 10) Pageable pageable) {
-		return service.findByClass(user, classId, pageable);
+			@PathVariable long classId, @RequestParam(required = false) Long studentId,
+			@PageableDefault(size = 10) Pageable pageable) {
+		return service.findByClass(user, classId, studentId, pageable);
 	}
 
 	@PutMapping("/questions/{id}/correction")
