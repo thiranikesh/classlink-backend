@@ -7,8 +7,10 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import jakarta.persistence.LockModeType;
 import me.thirannikesh.classlink.entity.student.Parent;
 import me.thirannikesh.classlink.entity.student.Student;
 import me.thirannikesh.classlink.entity.student.StudentStatus;
@@ -38,6 +40,10 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 			where l.parent = :parent
 			and l.student.status = me.thirannikesh.classlink.entity.student.StudentStatus.ACTIVE""")
 	boolean hasActiveChild(Parent parent);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	@Query("select s from Student s where s.id = :id")
+	Optional<Student> findLocked(Long id);
 
 	Optional<Student> findByUserId(Long userId);
 

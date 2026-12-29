@@ -6,8 +6,8 @@ import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -67,8 +67,9 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return respond(HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED", "You do not have permission to do this");
 	}
 
-	@ExceptionHandler(OptimisticLockingFailureException.class)
-	ResponseEntity<Object> handleChangedByOther(OptimisticLockingFailureException ex) {
+	/** Includes two changes that waited for each other, of which the database cancelled one. */
+	@ExceptionHandler(ConcurrencyFailureException.class)
+	ResponseEntity<Object> handleChangedByOther(ConcurrencyFailureException ex) {
 		return respond(HttpStatus.CONFLICT, "RECORD_CHANGED",
 				"Someone else changed this record. Reload it and try again");
 	}
