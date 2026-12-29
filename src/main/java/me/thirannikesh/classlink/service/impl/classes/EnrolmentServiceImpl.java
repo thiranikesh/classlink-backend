@@ -136,7 +136,7 @@ public class EnrolmentServiceImpl implements EnrolmentService {
 			slots.findStudentClashes(student, tuitionClass, start, Limit.of(1)).stream().findFirst()
 					.ifPresent(clash -> {
 						throw new ConflictException("TIMETABLE_OVERLAP",
-								"This overlaps another class of the student", TimetableServiceImpl.describe(clash));
+								"This overlaps another class of the student", SessionClashes.describe(clash));
 					});
 		}
 		Enrolment enrolment = new Enrolment();

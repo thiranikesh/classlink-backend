@@ -91,6 +91,11 @@ public abstract class IntegrationTest {
 		return accessTokens.create(newUser(institute, role, UUID.randomUUID() + "@example.com"));
 	}
 
+	/** Logs in as someone the application created, such as a parent. */
+	protected String tokenOf(Institute institute, long userId) {
+		return accessTokens.create(TenantContext.callAs(institute.getId(), () -> users.findById(userId).orElseThrow()));
+	}
+
 	protected String platformAdminToken() {
 		PlatformAdmin admin = new PlatformAdmin();
 		admin.setEmail(UUID.randomUUID() + "@example.com");

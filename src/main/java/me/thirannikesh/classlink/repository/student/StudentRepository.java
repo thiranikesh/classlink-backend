@@ -2,6 +2,7 @@ package me.thirannikesh.classlink.repository.student;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -37,6 +38,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 			where l.parent = :parent
 			and l.student.status = me.thirannikesh.classlink.entity.student.StudentStatus.ACTIVE""")
 	boolean hasActiveChild(Parent parent);
+
+	Optional<Student> findByUserId(Long userId);
+
+	/** The active children of a parent, found by the parent's login. */
+	@Query("""
+			select l.student from StudentParent l
+			where l.parent.user.id = :userId
+			and l.student.status = me.thirannikesh.classlink.entity.student.StudentStatus.ACTIVE
+			order by l.student.fullName, l.student.id""")
+	List<Student> findChildren(Long userId);
 
 	/** Students without a phone whose primary parent is this one (ACC-4). */
 	@Query("""

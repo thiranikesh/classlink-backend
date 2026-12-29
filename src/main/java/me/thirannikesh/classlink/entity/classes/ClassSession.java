@@ -33,15 +33,15 @@ public class ClassSession extends TenantEntity {
 	private TuitionClass tuitionClass;
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "slot_id", nullable = false, updatable = false)
+	@JoinColumn(name = "slot_id", nullable = false)
 	private TimetableSlot slot;
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "hall_id", nullable = false)
 	private Hall hall;
 
-	/** The date in the timetable. It never changes, so the daily job knows this date exists. */
-	@Column(nullable = false, updatable = false)
+	/** The date in the timetable. Moving the class does not change it, so the daily job knows this date exists. */
+	@Column(nullable = false)
 	private LocalDate plannedDate;
 
 	/** Local time in Sri Lanka. */
@@ -52,6 +52,17 @@ public class ClassSession extends TenantEntity {
 	@Column(nullable = false)
 	@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
 	private LocalDateTime endsAt;
+
+	/** The time and hall before the first move, or null when the class was never moved (CLS-9). */
+	@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
+	private LocalDateTime originalStartsAt;
+
+	@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
+	private LocalDateTime originalEndsAt;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "original_hall_id")
+	private Hall originalHall;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, columnDefinition = "varchar(20)")
