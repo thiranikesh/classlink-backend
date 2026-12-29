@@ -9,12 +9,16 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import me.thirannikesh.classlink.entity.exam.Exam;
 import me.thirannikesh.classlink.entity.exam.ExamMark;
+import me.thirannikesh.classlink.entity.student.Student;
 
 public interface ExamMarkRepository extends JpaRepository<ExamMark, Long> {
 
 	@Query("select m from ExamMark m join fetch m.student where m.exam.id in :examIds")
 	List<ExamMark> findByExams(Collection<Long> examIds);
+
+	boolean existsByExamAndStudent(Exam exam, Student student);
 
 	@Query("select count(m) > 0 from ExamMark m where m.exam.id = :examId and m.marks > :total")
 	boolean existsAbove(Long examId, BigDecimal total);

@@ -42,6 +42,7 @@ import me.thirannikesh.classlink.repository.classes.TuitionClassRepository;
 import me.thirannikesh.classlink.repository.exam.ExamMarkRepository;
 import me.thirannikesh.classlink.repository.exam.ExamRepository;
 import me.thirannikesh.classlink.repository.institute.GradeBoundaryRepository;
+import me.thirannikesh.classlink.repository.onlinetest.OnlineTestRepository;
 import me.thirannikesh.classlink.security.CurrentUser;
 import me.thirannikesh.classlink.service.audit.AuditService;
 import me.thirannikesh.classlink.service.exam.ExamService;
@@ -53,6 +54,7 @@ public class ExamServiceImpl implements ExamService {
 
 	private final ExamRepository exams;
 	private final ExamMarkRepository marks;
+	private final OnlineTestRepository tests;
 	private final TuitionClassRepository classes;
 	private final EnrolmentRepository enrolments;
 	private final GradeBoundaryRepository grades;
@@ -88,6 +90,10 @@ public class ExamServiceImpl implements ExamService {
 	public ExamResponse update(CurrentUser user, long id, ExamRequest request) {
 		Exam exam = findDraftToChange(user, id);
 		checkVersion(exam, request.version());
+		boolean sameTest = exam.getTotalMarks() == request.totalMarks() && exam.getExamDate().equals(request.examDate());
+		if (!sameTest && tests.existsByExam(exam)) {
+			throw fromTest();
+		}
 		if (marks.existsAbove(id, BigDecimal.valueOf(request.totalMarks()))) {
 			throw new BusinessRuleException("TOTAL_TOO_LOW", "A student already has more marks than this total");
 		}
@@ -98,9 +104,16 @@ public class ExamServiceImpl implements ExamService {
 	@Transactional
 	public void delete(CurrentUser user, long id) {
 		Exam exam = findDraftToChange(user, id);
+		if (tests.existsByExam(exam)) {
+			throw fromTest();
+		}
 		marks.deleteAll(marks.findByExams(List.of(id)));
 		marks.flush();
 		exams.delete(exam);
+	}
+
+	private static ConflictException fromTest() {
+		return new ConflictException("EXAM_FROM_TEST", "These marks come from an online test");
 	}
 
 	@Override

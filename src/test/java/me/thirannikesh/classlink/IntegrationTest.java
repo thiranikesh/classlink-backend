@@ -19,6 +19,7 @@ import me.thirannikesh.classlink.entity.account.Role;
 import me.thirannikesh.classlink.entity.account.UserAccount;
 import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.institute.InstituteStatus;
+import me.thirannikesh.classlink.integration.ai.AiProvider;
 import me.thirannikesh.classlink.integration.sms.SmsProvider;
 import me.thirannikesh.classlink.repository.account.PlatformAdminRepository;
 import me.thirannikesh.classlink.repository.account.UserAccountRepository;
@@ -41,6 +42,8 @@ public abstract class IntegrationTest {
 
 	@MockitoBean
 	protected SmsProvider smsProvider;
+	@MockitoBean
+	protected AiProvider aiProvider;
 	@Autowired
 	protected MockMvc mvc;
 	@Autowired
