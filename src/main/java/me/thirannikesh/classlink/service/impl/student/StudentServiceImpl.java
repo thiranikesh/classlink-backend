@@ -201,6 +201,10 @@ public class StudentServiceImpl implements StudentService {
 				.orElseThrow(() -> new ResourceNotFoundException("PARENT_NOT_FOUND", "The parent was not found"));
 		Parent parent = link.getParent();
 		String mobile = PhoneNumbers.mobile(item.mobile());
+		if (!parent.getMobile().equals(mobile) && !parent.getFullName().equalsIgnoreCase(item.fullName().trim())) {
+			// A new name and number mean a different person, who must not get the old one's login or messages.
+			return newLink(student, item);
+		}
 		if (!parent.getMobile().equals(mobile) && parents.findByMobile(mobile).isPresent()) {
 			throw parentExists();
 		}
