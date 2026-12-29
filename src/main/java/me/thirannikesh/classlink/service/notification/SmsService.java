@@ -1,6 +1,7 @@
 package me.thirannikesh.classlink.service.notification;
 
 import java.util.Map;
+import java.util.function.Function;
 
 import me.thirannikesh.classlink.dto.response.notification.SmsUsageResponse;
 import me.thirannikesh.classlink.entity.account.Language;
@@ -14,6 +15,12 @@ public interface SmsService {
 	 */
 	void queue(SmsEventType type, String eventKey, String recipient, Long userId, Language language,
 			Map<String, String> values);
+
+	/**
+	 * Rewrites messages to this number that are not sent yet, found by the start of their event key.
+	 * Must be called inside the transaction that makes the change. False when none was waiting.
+	 */
+	boolean changeWaiting(String eventKeyStart, String recipient, Function<Language, Map<String, String>> values);
 
 	/** Sends waiting messages for every institute. Called by the scheduled job. */
 	void sendWaiting();

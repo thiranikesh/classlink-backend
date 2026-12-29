@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +20,7 @@ import me.thirannikesh.classlink.dto.request.student.StudentRequest;
 import me.thirannikesh.classlink.dto.request.student.StudentUpdateRequest;
 import me.thirannikesh.classlink.dto.response.PageResponse;
 import me.thirannikesh.classlink.dto.response.student.ParentResponse;
+import me.thirannikesh.classlink.dto.response.student.StudentClassResponse;
 import me.thirannikesh.classlink.dto.response.student.StudentParentResponse;
 import me.thirannikesh.classlink.dto.response.student.StudentResponse;
 import me.thirannikesh.classlink.entity.account.Language;
@@ -57,9 +59,12 @@ public class StudentServiceImpl implements StudentService {
 	public PageResponse<StudentResponse> search(StudentStatus status, Integer grade, Long classId, String search,
 			Pageable pageable) {
 		String text = blankToNull(search);
-		return PageResponse.of(students.search(status, grade, classId, LocalDates.today(clock), text,
-				mobilePart(text), pageable),
-				StudentServiceImpl::toResponse);
+		Page<Student> page = students.search(status, grade, classId, LocalDates.today(clock), text, mobilePart(text),
+				pageable);
+		Map<Long, List<StudentClassResponse>> classes = enrolments
+				.findByStudents(page.stream().map(Student::getId).toList());
+		return PageResponse.of(page,
+				student -> toResponse(student, classes.getOrDefault(student.getId(), List.of())));
 	}
 
 	@Override
@@ -247,7 +252,12 @@ public class StudentServiceImpl implements StudentService {
 		return digits.length() < 3 ? null : digits;
 	}
 
-	private static StudentResponse toResponse(Student student) {
+	private StudentResponse toResponse(Student student) {
+		return toResponse(student,
+				enrolments.findByStudents(List.of(student.getId())).getOrDefault(student.getId(), List.of()));
+	}
+
+	private static StudentResponse toResponse(Student student, List<StudentClassResponse> classes) {
 		List<StudentParentResponse> links = student.getParents().stream()
 				.map(link -> new StudentParentResponse(link.getParent().getId(), link.getParent().getFullName(),
 						link.getParent().getMobile(), link.getRelationship(), link.isPrimary(),
@@ -256,7 +266,7 @@ public class StudentServiceImpl implements StudentService {
 		return new StudentResponse(student.getId(), student.getVersion(), student.getStudentNo(),
 				student.getFullName(), student.getDateOfBirth(), student.getGender(), student.getSchool(),
 				student.getGrade(), student.getAddress(), student.getMobile(), student.getStatus(),
-				hasPassword(student.getUser()), links);
+				hasPassword(student.getUser()), links, classes);
 	}
 
 	private static boolean hasPassword(UserAccount user) {
