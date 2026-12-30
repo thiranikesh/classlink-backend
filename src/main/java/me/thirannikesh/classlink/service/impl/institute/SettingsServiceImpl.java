@@ -68,6 +68,8 @@ public class SettingsServiceImpl implements SettingsService {
 		setting.setStudentAiEnabled(request.studentAiEnabled());
 		setting.setStudentAiDailyLimit(request.studentAiDailyLimit());
 		setting.setPaymentSmsEnabled(request.paymentSmsEnabled());
+		setting.setArrivalSmsEnabled(request.arrivalSmsEnabled());
+		setting.setDepartureSmsEnabled(request.departureSmsEnabled());
 		// The version covers the whole form, so it must rise even when only a grade or the name changed.
 		entityManager.lock(setting, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
 
@@ -126,6 +128,8 @@ public class SettingsServiceImpl implements SettingsService {
 		values.put("studentAiEnabled", response.studentAiEnabled());
 		values.put("studentAiDailyLimit", response.studentAiDailyLimit());
 		values.put("paymentSmsEnabled", response.paymentSmsEnabled());
+		values.put("arrivalSmsEnabled", response.arrivalSmsEnabled());
+		values.put("departureSmsEnabled", response.departureSmsEnabled());
 		values.put("grades", response.grades().stream()
 				.map(grade -> grade.grade() + " " + grade.minPercentage()).toList().toString());
 		return values;
@@ -137,6 +141,7 @@ public class SettingsServiceImpl implements SettingsService {
 				setting.getJoinFeeRule(), setting.getDueDay(), setting.getLateAfterMin(),
 				setting.getAbsentAfterMin(), setting.isShowRank(), setting.getAttendanceAlertRate(),
 				setting.isStudentAiEnabled(), setting.getStudentAiDailyLimit(), setting.isPaymentSmsEnabled(),
+				setting.isArrivalSmsEnabled(), setting.isDepartureSmsEnabled(),
 				grades.findAllByOrderByMinPercentageDesc().stream()
 						.map(grade -> new SettingsResponse.Grade(grade.getGrade(), grade.getMinPercentage()))
 						.toList());
