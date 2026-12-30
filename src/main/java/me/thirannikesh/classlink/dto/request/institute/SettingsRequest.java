@@ -29,6 +29,12 @@ public record SettingsRequest(
 		@NotNull Boolean paymentSmsEnabled,
 		@NotNull Boolean arrivalSmsEnabled,
 		@NotNull Boolean departureSmsEnabled,
+		@NotNull Boolean absenceSmsEnabled,
+		@NotNull Boolean latePaymentSmsEnabled,
+		@NotNull Boolean feeLockEnabled,
+		@NotNull @Min(0) @Max(90) Integer feeLockDays,
+		@NotNull Boolean absenceLockEnabled,
+		@NotNull @Min(1) @Max(20) Integer absenceLockCount,
 		@NotEmpty @Size(max = 10) List<@Valid @NotNull Grade> grades) {
 
 	public record Grade(

@@ -20,6 +20,11 @@ public final class LocalDates {
 		return LocalDate.ofInstant(instant, ZONE);
 	}
 
+	/** The moment of a local time in Sri Lanka. */
+	public static Instant instant(LocalDateTime time) {
+		return time.atZone(ZONE).toInstant();
+	}
+
 	public static LocalDate today(Clock clock) {
 		return LocalDate.now(clock.withZone(ZONE));
 	}

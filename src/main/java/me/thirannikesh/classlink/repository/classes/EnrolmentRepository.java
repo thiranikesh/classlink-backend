@@ -1,5 +1,6 @@
 package me.thirannikesh.classlink.repository.classes;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -77,6 +78,16 @@ public interface EnrolmentRepository extends JpaRepository<Enrolment, Long> {
 				and (e.endDate is null or (e.endDate > :first and e.endDate > e.startDate)))
 			order by st.id""")
 	List<Student> findStudents(TuitionClass tuitionClass, LocalDate first, LocalDate last);
+
+	/** Active students who were already enrolled when a class of this day began. */
+	@Query("""
+			select st from Student st
+			where st.status = me.thirannikesh.classlink.entity.student.StudentStatus.ACTIVE
+			and exists (select e.id from Enrolment e
+				where e.student = st and e.tuitionClass = :tuitionClass and e.startDate <= :day and e.createdAt <= :began
+				and (e.endDate is null or (e.endDate > :day and e.endDate > e.startDate)))
+			order by st.id""")
+	List<Student> findExpected(TuitionClass tuitionClass, LocalDate day, Instant began);
 
 	@Query(value = """
 			select e from Enrolment e join fetch e.student

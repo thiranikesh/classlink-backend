@@ -251,7 +251,9 @@ class InstituteAdminTests extends IntegrationTest {
 				{"version": %d, "name": "New name", "address": "Kandy", "contactPhone": "0812345678",
 				 "receiptFooter": "Thank you", "joinFeeRule": "%s", "dueDay": 10, "lateAfterMin": 15,
 				 "absentAfterMin": %d, "showRank": true, "attendanceAlertRate": 75, "studentAiEnabled": true, "studentAiDailyLimit": 5,
-				 "paymentSmsEnabled": false, "arrivalSmsEnabled": true, "departureSmsEnabled": false, "grades": %s}""".formatted(version, rule, absentAfter, gradeList)));
+				 "paymentSmsEnabled": false, "arrivalSmsEnabled": true, "departureSmsEnabled": false,
+				 "absenceSmsEnabled": true, "latePaymentSmsEnabled": false, "feeLockEnabled": true, "feeLockDays": 14,
+				 "absenceLockEnabled": true, "absenceLockCount": 4, "grades": %s}""".formatted(version, rule, absentAfter, gradeList)));
 	}
 
 	private ResultActions createStaff(String token, String email, String role) throws Exception {

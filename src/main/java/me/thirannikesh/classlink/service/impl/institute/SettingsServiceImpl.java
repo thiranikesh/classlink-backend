@@ -70,6 +70,12 @@ public class SettingsServiceImpl implements SettingsService {
 		setting.setPaymentSmsEnabled(request.paymentSmsEnabled());
 		setting.setArrivalSmsEnabled(request.arrivalSmsEnabled());
 		setting.setDepartureSmsEnabled(request.departureSmsEnabled());
+		setting.setAbsenceSmsEnabled(request.absenceSmsEnabled());
+		setting.setLatePaymentSmsEnabled(request.latePaymentSmsEnabled());
+		setting.setFeeLockEnabled(request.feeLockEnabled());
+		setting.setFeeLockDays(request.feeLockDays());
+		setting.setAbsenceLockEnabled(request.absenceLockEnabled());
+		setting.setAbsenceLockCount(request.absenceLockCount());
 		// The version covers the whole form, so it must rise even when only a grade or the name changed.
 		entityManager.lock(setting, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
 
@@ -130,6 +136,12 @@ public class SettingsServiceImpl implements SettingsService {
 		values.put("paymentSmsEnabled", response.paymentSmsEnabled());
 		values.put("arrivalSmsEnabled", response.arrivalSmsEnabled());
 		values.put("departureSmsEnabled", response.departureSmsEnabled());
+		values.put("absenceSmsEnabled", response.absenceSmsEnabled());
+		values.put("latePaymentSmsEnabled", response.latePaymentSmsEnabled());
+		values.put("feeLockEnabled", response.feeLockEnabled());
+		values.put("feeLockDays", response.feeLockDays());
+		values.put("absenceLockEnabled", response.absenceLockEnabled());
+		values.put("absenceLockCount", response.absenceLockCount());
 		values.put("grades", response.grades().stream()
 				.map(grade -> grade.grade() + " " + grade.minPercentage()).toList().toString());
 		return values;
@@ -142,6 +154,8 @@ public class SettingsServiceImpl implements SettingsService {
 				setting.getAbsentAfterMin(), setting.isShowRank(), setting.getAttendanceAlertRate(),
 				setting.isStudentAiEnabled(), setting.getStudentAiDailyLimit(), setting.isPaymentSmsEnabled(),
 				setting.isArrivalSmsEnabled(), setting.isDepartureSmsEnabled(),
+				setting.isAbsenceSmsEnabled(), setting.isLatePaymentSmsEnabled(), setting.isFeeLockEnabled(),
+				setting.getFeeLockDays(), setting.isAbsenceLockEnabled(), setting.getAbsenceLockCount(),
 				grades.findAllByOrderByMinPercentageDesc().stream()
 						.map(grade -> new SettingsResponse.Grade(grade.getGrade(), grade.getMinPercentage()))
 						.toList());

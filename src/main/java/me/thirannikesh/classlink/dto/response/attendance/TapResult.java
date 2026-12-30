@@ -4,6 +4,8 @@ package me.thirannikesh.classlink.dto.response.attendance;
 public enum TapResult {
 	ARRIVED,
 	LEFT,
+	/** Locked for late fees or absences, so the arrival was not marked. */
+	NOT_LET_IN,
 	/** Nothing was changed. */
 	ALREADY_MARKED,
 	/** Several classes fit, so the operator chooses one. */

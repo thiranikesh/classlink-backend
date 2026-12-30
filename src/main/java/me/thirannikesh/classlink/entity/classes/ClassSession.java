@@ -70,6 +70,11 @@ public class ClassSession extends TenantEntity {
 
 	private String changeReason;
 
+	/** Null until absences were marked (ATT-7). */
+	@Enumerated(EnumType.STRING)
+	@Column(columnDefinition = "varchar(20)")
+	private AbsenceCheck absenceCheck;
+
 	@UpdateTimestamp
 	@Column(nullable = false)
 	private Instant updatedAt;

@@ -58,6 +58,26 @@ public class InstituteSetting extends TenantEntity {
 	@Column(nullable = false)
 	private boolean departureSmsEnabled = true;
 
+	@Column(nullable = false)
+	private boolean absenceSmsEnabled = true;
+
+	@Column(nullable = false)
+	private boolean latePaymentSmsEnabled = true;
+
+	/** Keeps students out when a fee is still not paid this many days after its due date. */
+	@Column(nullable = false)
+	private boolean feeLockEnabled = false;
+
+	@Column(nullable = false)
+	private int feeLockDays = 7;
+
+	/** Keeps students out after this many absences in a row. */
+	@Column(nullable = false)
+	private boolean absenceLockEnabled = false;
+
+	@Column(nullable = false)
+	private int absenceLockCount = 3;
+
 	@UpdateTimestamp
 	@Column(nullable = false)
 	private Instant updatedAt;
