@@ -4,11 +4,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.YearMonth;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,7 +19,6 @@ import me.thirannikesh.classlink.dto.request.fee.PaymentRequest;
 import me.thirannikesh.classlink.dto.response.PageResponse;
 import me.thirannikesh.classlink.dto.response.fee.PaymentResponse;
 import me.thirannikesh.classlink.dto.response.fee.ReceiptResponse;
-import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.audit.AuditAction;
 import me.thirannikesh.classlink.entity.fee.FeeRecord;
 import me.thirannikesh.classlink.entity.fee.Payment;
@@ -29,9 +26,7 @@ import me.thirannikesh.classlink.entity.fee.PaymentMethod;
 import me.thirannikesh.classlink.entity.institute.Institute;
 import me.thirannikesh.classlink.entity.institute.InstituteSetting;
 import me.thirannikesh.classlink.entity.notification.SmsEventType;
-import me.thirannikesh.classlink.entity.student.Parent;
 import me.thirannikesh.classlink.entity.student.Student;
-import me.thirannikesh.classlink.entity.student.StudentParent;
 import me.thirannikesh.classlink.exception.BusinessRuleException;
 import me.thirannikesh.classlink.exception.ConflictException;
 import me.thirannikesh.classlink.exception.ResourceNotFoundException;
@@ -45,8 +40,8 @@ import me.thirannikesh.classlink.repository.student.StudentRepository;
 import me.thirannikesh.classlink.security.CurrentUser;
 import me.thirannikesh.classlink.service.audit.AuditService;
 import me.thirannikesh.classlink.service.fee.PaymentService;
+import me.thirannikesh.classlink.service.impl.notification.ParentMessages;
 import me.thirannikesh.classlink.service.impl.student.OwnStudents;
-import me.thirannikesh.classlink.service.notification.SmsService;
 import me.thirannikesh.classlink.tenant.TenantContext;
 
 /** Every change locks the institute first, so two people cannot take the same balance or receipt number. */
@@ -62,7 +57,7 @@ public class PaymentServiceImpl implements PaymentService {
 	private final InstituteSettingRepository settings;
 	private final OwnStudents ownStudents;
 	private final AuditService audit;
-	private final SmsService sms;
+	private final ParentMessages parents;
 	private final Clock clock;
 
 	@Override
@@ -101,7 +96,9 @@ public class PaymentServiceImpl implements PaymentService {
 		rows.forEach(row -> payment.add(row.getFee(), amounts.get(row.getFee().getId())));
 		payments.saveAndFlush(payment);
 		if (settings.findCurrent().map(InstituteSetting::isPaymentSmsEnabled).orElse(false)) {
-			tellParents(payment, institute);
+			parents.queue(SmsEventType.PAYMENT_RECEIVED, "payment:" + payment.getId(), student,
+					language -> Map.of("institute", institute.getName(), "amount", Money.format(payment.getAmount()),
+							"student", student.getFullName(), "receipt", receiptNo(payment)));
 		}
 		return toReceipt(payment, true);
 	}
@@ -115,22 +112,6 @@ public class PaymentServiceImpl implements PaymentService {
 					BigDecimal amount = amounts.get(item.getFeeRecord().getId());
 					return amount != null && amount.compareTo(item.getAmount()) == 0;
 				});
-	}
-
-	/** Two parents who share a number get one message (SMS-4). */
-	private void tellParents(Payment payment, Institute institute) {
-		Student student = payment.getStudent();
-		Set<String> numbers = new LinkedHashSet<>();
-		for (StudentParent link : student.getParents()) {
-			Parent parent = link.getParent();
-			if (numbers.add(parent.getMobile())) {
-				sms.queue(SmsEventType.PAYMENT_RECEIVED, "payment:" + payment.getId(), parent.getMobile(),
-						parent.getUser() == null ? null : parent.getUser().getId(),
-						parent.getUser() == null ? Language.EN : parent.getUser().getLanguage(),
-						Map.of("institute", institute.getName(), "amount", Money.format(payment.getAmount()), "student",
-								student.getFullName(), "receipt", receiptNo(payment)));
-			}
-		}
 	}
 
 	@Override
