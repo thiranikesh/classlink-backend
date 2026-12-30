@@ -22,6 +22,7 @@ import me.thirannikesh.classlink.dto.response.classes.NoticeResponse;
 import me.thirannikesh.classlink.dto.response.classes.SessionResponse;
 import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.account.Role;
+import me.thirannikesh.classlink.entity.attendance.Attendance;
 import me.thirannikesh.classlink.entity.audit.AuditAction;
 import me.thirannikesh.classlink.entity.classes.ClassSession;
 import me.thirannikesh.classlink.entity.classes.Hall;
@@ -31,6 +32,7 @@ import me.thirannikesh.classlink.entity.notification.SmsEventType;
 import me.thirannikesh.classlink.exception.BusinessRuleException;
 import me.thirannikesh.classlink.exception.ConflictException;
 import me.thirannikesh.classlink.exception.ResourceNotFoundException;
+import me.thirannikesh.classlink.repository.attendance.AttendanceRepository;
 import me.thirannikesh.classlink.repository.classes.ClassSessionRepository;
 import me.thirannikesh.classlink.repository.classes.HallRepository;
 import me.thirannikesh.classlink.repository.institute.InstituteRepository;
@@ -50,6 +52,7 @@ import me.thirannikesh.classlink.tenant.TenantContext;
 public class SessionServiceImpl implements SessionService {
 
 	private final ClassSessionRepository sessions;
+	private final AttendanceRepository attendances;
 	private final HallRepository halls;
 	private final StudentRepository students;
 	private final OwnStudents ownStudents;
@@ -85,6 +88,9 @@ public class SessionServiceImpl implements SessionService {
 		ClassSession session = findToMove(user, sessionId, request.version());
 		Target target = checkMove(session, request);
 		String reason = request.reason().trim();
+		if (target.startsAt().isAfter(LocalDates.now(clock).plusMinutes(Attendance.OPENS_BEFORE_MIN))) {
+			attendances.deleteNotLetIn(session);
+		}
 		// The version makes each move of the same class a new event, but not a repeated request.
 		notices.send(session.getTuitionClass(), firstDay(session, target), lastDay(session, target),
 				moveNotice(session, target, reason), "session-moved:" + sessionId + ":" + request.version());

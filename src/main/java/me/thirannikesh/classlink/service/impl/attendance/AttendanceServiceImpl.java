@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -15,21 +16,23 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 import me.thirannikesh.classlink.common.LocalDates;
 import me.thirannikesh.classlink.common.Money;
+import me.thirannikesh.classlink.common.PhoneNumbers;
 import me.thirannikesh.classlink.dto.request.attendance.TapRequest;
 import me.thirannikesh.classlink.dto.response.attendance.AttendanceResponse;
 import me.thirannikesh.classlink.dto.response.attendance.AttendanceResponse.Row;
 import me.thirannikesh.classlink.dto.response.attendance.TapResponse;
+import me.thirannikesh.classlink.dto.response.attendance.TapResponse.Lock;
 import me.thirannikesh.classlink.dto.response.attendance.TapResponse.SessionInfo;
 import me.thirannikesh.classlink.dto.response.attendance.TapResult;
 import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.account.Role;
+import me.thirannikesh.classlink.entity.account.UserAccount;
 import me.thirannikesh.classlink.entity.attendance.Attendance;
 import me.thirannikesh.classlink.entity.attendance.AttendanceMethod;
 import me.thirannikesh.classlink.entity.attendance.AttendanceStatus;
@@ -63,8 +66,7 @@ import me.thirannikesh.classlink.tenant.TenantContext;
 @RequiredArgsConstructor
 public class AttendanceServiceImpl implements AttendanceService {
 
-	/** A class can be entered this long before it starts (ATT-2). */
-	private static final int OPENS_BEFORE_MIN = 60;
+	private static final int OPENS_BEFORE_MIN = Attendance.OPENS_BEFORE_MIN;
 	/** A second tap soon after arriving is a mistake, not leaving. */
 	private static final int IGNORED_AFTER_ARRIVAL_MIN = 10;
 	/** The next class can still be chosen on the page at once. */
@@ -80,6 +82,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 	private final EnrolmentRepository enrolments;
 	private final StudentRepository students;
 	private final StudentCards cards;
+	private final DoorLocks locks;
 	private final FeeRecordRepository fees;
 	private final InstituteRepository institutes;
 	private final InstituteSettingRepository settings;
@@ -97,12 +100,12 @@ public class AttendanceServiceImpl implements AttendanceService {
 		Student student = typed.or(() -> cards.findStudent(code))
 				.filter(found -> found.getStatus() == StudentStatus.ACTIVE).orElse(null);
 		if (student == null) {
-			return new TapResponse(TapResult.NOT_VALID, null, null, null, null, null, null, null, null, false,
+			return new TapResponse(TapResult.NOT_VALID, null, null, null, null, null, null, null, null, null, false, null,
 					List.of());
 		}
 		LocalDateTime now = LocalDates.now(clock).truncatedTo(ChronoUnit.SECONDS);
 		List<Attendance> recent = attendances.findRecent(student, now.minusHours(LEAVING_ENDS_AFTER_HOURS));
-		List<Attendance> valid = recent.stream().filter(AttendanceServiceImpl::isForThisTime).toList();
+		List<Attendance> valid = recent.stream().filter(Attendance::hasArrived).toList();
 
 		Set<Long> done = valid.stream().map(each -> each.getSession().getId()).collect(Collectors.toSet());
 		List<ClassSession> matching = sessions
@@ -134,22 +137,62 @@ public class AttendanceServiceImpl implements AttendanceService {
 		ClassSession session = matching.get(0);
 		Attendance attendance = recent.stream().filter(each -> each.getSession().getId().equals(session.getId()))
 				.findFirst().orElseGet(() -> new Attendance(session, student));
+		Optional<Lock> lock = locks.find(student, session.getId());
+		if (lock.isPresent()) {
+			return refuse(attendance, institute, now, lock.get(), users.getReferenceById(user.id()));
+		}
 		InstituteSetting setting = currentSetting();
-		boolean late = now.isAfter(session.getStartsAt().plusMinutes(setting.getLateAfterMin()));
+		// Parents may have been told that the student is absent or outside, so they hear that it is over (ATT-10).
+		boolean wasAbsent = attendance.getStatus() == AttendanceStatus.ABSENT;
+		boolean wasOutside = attendance.getStatus() == AttendanceStatus.NOT_LET_IN;
+		boolean late = wasAbsent || now.isAfter(session.getStartsAt().plusMinutes(setting.getLateAfterMin()));
 		attendance.arrive(now, late ? AttendanceStatus.LATE : AttendanceStatus.PRESENT,
 				typed.isPresent() ? AttendanceMethod.STUDENT_ID : AttendanceMethod.CARD,
 				users.getReferenceById(user.id()));
 		attendances.saveAndFlush(attendance);
 		FeeRow fee = findFee(attendance);
-		boolean told = setting.isArrivalSmsEnabled()
-				&& tellParents(SmsEventType.STUDENT_ARRIVED, attendance, institute, now, fee);
+		boolean told = (setting.isArrivalSmsEnabled() || wasOutside || wasAbsent && setting.isAbsenceSmsEnabled())
+				&& tellParents(wasAbsent || wasOutside ? SmsEventType.STUDENT_ARRIVED_AFTER_ALL : SmsEventType.STUDENT_ARRIVED,
+						attendance, institute, now, fee);
 		return answer(TapResult.ARRIVED, attendance, told, List.of());
 	}
 
-	/** When a class is moved after a student arrived, the old arrival no longer counts. */
-	private static boolean isForThisTime(Attendance attendance) {
-		return !attendance.getArrivedAt()
-				.isBefore(attendance.getSession().getStartsAt().minusMinutes(OPENS_BEFORE_MIN));
+	/**
+	 * The class is kept as "not let in", so it does not become an absence. Parents are told once for each class, and
+	 * again when it was moved to another time.
+	 */
+	private TapResponse refuse(Attendance attendance, Institute institute, LocalDateTime now, Lock lock,
+			UserAccount operator) {
+		attendance.miss(AttendanceStatus.NOT_LET_IN, operator, null);
+		attendances.saveAndFlush(attendance);
+		Student student = attendance.getStudent();
+		ClassSession session = attendance.getSession();
+		boolean told = parents.queue(SmsEventType.STUDENT_NOT_LET_IN,
+				"STUDENT_NOT_LET_IN:" + session.getId() + ":" + student.getId() + ":" + session.getStartsAt(), student,
+				language -> Map.of("institute", institute.getName(), "student", student.getFullName(), "class",
+						session.getTuitionClass().getName(), "time", ClassTexts.time(now.toLocalTime()), "reason",
+						lockText(lock, language), "phone", PhoneNumbers.local(institute.getContactPhone())));
+		return answer(TapResult.NOT_LET_IN, attendance, told, lock, List.of());
+	}
+
+	private static String lockText(Lock lock, Language language) {
+		List<String> reasons = new ArrayList<>();
+		if (lock.overdue() != null) {
+			String amount = Money.format(lock.overdue());
+			reasons.add(language == Language.SI ? "ප්‍රමාද ගාස්තු: %s.".formatted(amount) : "Late fees: %s.".formatted(amount));
+		}
+		if (lock.absences() != null) {
+			reasons.add(language == Language.SI ? "පිට පිට පන්ති %d කට පැමිණ නැත.".formatted(lock.absences())
+					: "Classes missed in a row: %d.".formatted(lock.absences()));
+		}
+		return String.join(" ", reasons);
+	}
+
+	@Override
+	@Transactional
+	public void letIn(CurrentUser user, long studentId, String reason) {
+		institutes.lockForChange(TenantContext.require()).orElseThrow();
+		locks.letIn(user, studentId, reason);
 	}
 
 	/** The student is here for another class, so they must have left this one without a tap. */
@@ -207,21 +250,28 @@ public class AttendanceServiceImpl implements AttendanceService {
 				.orElse(null);
 	}
 
-	private TapResponse answer(TapResult result, Attendance attendance, boolean told,
+	private TapResponse answer(TapResult result, Attendance attendance, boolean told, List<ClassSession> choices) {
+		return answer(result, attendance, told, null, choices);
+	}
+
+	private TapResponse answer(TapResult result, Attendance attendance, boolean told, Lock lock,
 			List<ClassSession> choices) {
 		Student student = attendance.getStudent();
 		FeeRow fee = findFee(attendance);
-		return new TapResponse(result, student.getStudentNo(), student.getFullName(), info(attendance.getSession()),
+		return new TapResponse(result, student.getId(), student.getStudentNo(), student.getFullName(), info(attendance.getSession()),
 				attendance.getStatus(), attendance.getArrivedAt(), attendance.getLeftAt(),
 				fee == null ? null
 						: new TapResponse.Fee(YearMonth.from(fee.getFee().getFeeMonth()), fee.getStatus(),
 								FeeServiceImpl.balance(fee)),
-				findOverdue(student), told, choices.stream().map(AttendanceServiceImpl::info).toList());
+				findOverdue(student), told, lock, choices.stream().map(AttendanceServiceImpl::info).toList());
 	}
 
+	/** The lock is shown without a class too, so the office can open it before the student comes. */
 	private TapResponse withoutClass(TapResult result, Student student, List<ClassSession> choices) {
-		return new TapResponse(result, student.getStudentNo(), student.getFullName(), null, null, null, null, null,
-				findOverdue(student), false, choices.stream().map(AttendanceServiceImpl::info).toList());
+		return new TapResponse(result, student.getId(), student.getStudentNo(), student.getFullName(), null, null, null,
+				null, null, findOverdue(student), false,
+				result == TapResult.NO_CLASS ? locks.find(student, null).orElse(null) : null,
+				choices.stream().map(AttendanceServiceImpl::info).toList());
 	}
 
 	private static SessionInfo info(ClassSession session) {
@@ -230,8 +280,8 @@ public class AttendanceServiceImpl implements AttendanceService {
 	}
 
 	private BigDecimal findOverdue(Student student) {
-		return fees.search(null, null, student.getId(), null, true, FeeStatus.OVERDUE.name(), LocalDates.today(clock),
-				Pageable.ofSize(100)).stream().map(FeeServiceImpl::balance).reduce(BigDecimal.ZERO, BigDecimal::add);
+		return fees.findOverdue(student.getId(), LocalDates.today(clock)).stream().map(FeeServiceImpl::balance)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
 	}
 
 	private InstituteSetting currentSetting() {
@@ -247,7 +297,7 @@ public class AttendanceServiceImpl implements AttendanceService {
 				.orElseThrow(() -> new ResourceNotFoundException("SESSION_NOT_FOUND", "The class date was not found"));
 		LocalDate day = session.getStartsAt().toLocalDate();
 		Map<Long, Attendance> marked = attendances.findBySession(session).stream()
-				.filter(AttendanceServiceImpl::isForThisTime)
+				.filter(Attendance::counts)
 				.collect(Collectors.toMap(each -> each.getStudent().getId(), Function.identity()));
 		// Someone who was marked stays in the list, even if their enrolment was ended since.
 		Map<Long, Student> all = new HashMap<>();
@@ -263,11 +313,11 @@ public class AttendanceServiceImpl implements AttendanceService {
 
 	private static Row toRow(Student student, Attendance attendance, ClassSession session) {
 		if (attendance == null) {
-			return new Row(student.getId(), student.getStudentNo(), student.getFullName(), null, null, null, false);
+			return new Row(student.getId(), student.getStudentNo(), student.getFullName(), null, null, null, false, null);
 		}
 		LocalDateTime left = attendance.getLeftAt();
 		return new Row(student.getId(), student.getStudentNo(), student.getFullName(), attendance.getStatus(),
 				attendance.getArrivedAt(), left,
-				left != null && left.isBefore(session.getEndsAt().minusMinutes(LEFT_EARLY_MIN)));
+				left != null && left.isBefore(session.getEndsAt().minusMinutes(LEFT_EARLY_MIN)), attendance.getReason());
 	}
 }
