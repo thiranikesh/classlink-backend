@@ -2,6 +2,7 @@ package me.thirannikesh.classlink.service.student;
 
 import org.springframework.data.domain.Pageable;
 
+import me.thirannikesh.classlink.dto.request.student.CardRequest;
 import me.thirannikesh.classlink.dto.request.student.StudentRequest;
 import me.thirannikesh.classlink.dto.request.student.StudentUpdateRequest;
 import me.thirannikesh.classlink.dto.response.PageResponse;
@@ -22,5 +23,9 @@ public interface StudentService {
 	StudentResponse update(long id, StudentUpdateRequest request);
 
 	/** Used to link an existing parent instead of adding them twice (STU-4). */
+	StudentResponse giveCard(long id, CardRequest request);
+
+	StudentResponse removeCard(long id);
+
 	ParentResponse findParent(String mobile);
 }

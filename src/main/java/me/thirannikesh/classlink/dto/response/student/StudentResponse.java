@@ -8,5 +8,5 @@ import me.thirannikesh.classlink.entity.student.StudentStatus;
 
 public record StudentResponse(long id, long version, String studentNo, String fullName, LocalDate dateOfBirth,
 		Gender gender, String school, int grade, String address, String mobile, StudentStatus status,
-		boolean passwordSet, List<StudentParentResponse> parents, List<StudentClassResponse> classes) {
+		boolean passwordSet, String cardNumber, List<StudentParentResponse> parents, List<StudentClassResponse> classes) {
 }

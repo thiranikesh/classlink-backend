@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import me.thirannikesh.classlink.common.LocalDates;
 import me.thirannikesh.classlink.common.PhoneNumbers;
+import me.thirannikesh.classlink.dto.request.student.CardRequest;
 import me.thirannikesh.classlink.dto.request.student.StudentParentRequest;
 import me.thirannikesh.classlink.dto.request.student.StudentRequest;
 import me.thirannikesh.classlink.dto.request.student.StudentUpdateRequest;
@@ -52,6 +53,7 @@ public class StudentServiceImpl implements StudentService {
 	private final InstituteRepository institutes;
 	private final StudentLoginService logins;
 	private final EnrolmentService enrolments;
+	private final StudentCards cards;
 	private final Clock clock;
 
 	@Override
@@ -61,10 +63,12 @@ public class StudentServiceImpl implements StudentService {
 		String text = blankToNull(search);
 		Page<Student> page = students.search(status, grade, classId, LocalDates.today(clock), text, mobilePart(text),
 				pageable);
-		Map<Long, List<StudentClassResponse>> classes = enrolments
-				.findByStudents(page.stream().map(Student::getId).toList());
+		List<Long> ids = page.stream().map(Student::getId).toList();
+		Map<Long, List<StudentClassResponse>> classes = enrolments.findByStudents(ids);
+		Map<Long, String> numbers = cards.findNumbers(ids);
 		return PageResponse.of(page,
-				student -> toResponse(student, classes.getOrDefault(student.getId(), List.of())));
+				student -> toResponse(student, classes.getOrDefault(student.getId(), List.of()),
+						numbers.get(student.getId())));
 	}
 
 	@Override
@@ -100,6 +104,9 @@ public class StudentServiceImpl implements StudentService {
 		logins.saveStudentLogin(student, request.language());
 		students.saveAndFlush(student);
 		linked.forEach(logins::saveParentLogin);
+		if (request.cardNumber() != null) {
+			cards.give(student, request.cardNumber());
+		}
 		if (request.classIds() != null) {
 			enrolments.enrolNew(student, request.classIds(), Boolean.TRUE.equals(request.allowOverlap()));
 		}
@@ -137,6 +144,24 @@ public class StudentServiceImpl implements StudentService {
 		if (leaving) {
 			enrolments.endAll(student);
 		}
+		return toResponse(student);
+	}
+
+	@Override
+	@Transactional
+	public StudentResponse giveCard(long id, CardRequest request) {
+		waitForOtherChanges();
+		Student student = find(id);
+		cards.give(student, request.number());
+		return toResponse(student);
+	}
+
+	@Override
+	@Transactional
+	public StudentResponse removeCard(long id) {
+		waitForOtherChanges();
+		Student student = find(id);
+		cards.remove(student);
 		return toResponse(student);
 	}
 
@@ -258,10 +283,11 @@ public class StudentServiceImpl implements StudentService {
 
 	private StudentResponse toResponse(Student student) {
 		return toResponse(student,
-				enrolments.findByStudents(List.of(student.getId())).getOrDefault(student.getId(), List.of()));
+				enrolments.findByStudents(List.of(student.getId())).getOrDefault(student.getId(), List.of()),
+				cards.findNumbers(List.of(student.getId())).get(student.getId()));
 	}
 
-	private static StudentResponse toResponse(Student student, List<StudentClassResponse> classes) {
+	private static StudentResponse toResponse(Student student, List<StudentClassResponse> classes, String cardNumber) {
 		List<StudentParentResponse> links = student.getParents().stream()
 				.map(link -> new StudentParentResponse(link.getParent().getId(), link.getParent().getFullName(),
 						link.getParent().getMobile(), link.getRelationship(), link.isPrimary(),
@@ -270,7 +296,7 @@ public class StudentServiceImpl implements StudentService {
 		return new StudentResponse(student.getId(), student.getVersion(), student.getStudentNo(),
 				student.getFullName(), student.getDateOfBirth(), student.getGender(), student.getSchool(),
 				student.getGrade(), student.getAddress(), student.getMobile(), student.getStatus(),
-				hasPassword(student.getUser()), links, classes);
+				hasPassword(student.getUser()), cardNumber, links, classes);
 	}
 
 	private static boolean hasPassword(UserAccount user) {
