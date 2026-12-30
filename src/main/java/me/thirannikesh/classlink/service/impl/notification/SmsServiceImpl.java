@@ -14,12 +14,16 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.RequiredArgsConstructor;
+import me.thirannikesh.classlink.dto.response.PageResponse;
+import me.thirannikesh.classlink.dto.response.notification.SmsMessageResponse;
 import me.thirannikesh.classlink.dto.response.notification.SmsUsageResponse;
 import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.notification.SmsEventType;
@@ -97,6 +101,28 @@ public class SmsServiceImpl implements SmsService {
 				log.error("Sending SMS failed for institute {}", instituteId, ex);
 			}
 		}
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public PageResponse<SmsMessageResponse> search(SmsStatus status, String mobile, Pageable pageable) {
+		return PageResponse.of(messages.search(status, mobilePart(mobile),
+				PageRequest.of(pageable.getPageNumber(), pageable.getPageSize())), SmsServiceImpl::toResponse);
+	}
+
+	/** Numbers are stored as +9477..., but people type 077... */
+	private static String mobilePart(String mobile) {
+		String digits = mobile == null ? "" : mobile.replaceAll("\\D", "").replaceFirst("^0", "");
+		return digits.isEmpty() ? null : digits;
+	}
+
+	private static SmsMessageResponse toResponse(SmsMessage message) {
+		// A code that still waits has its text in the database, and a provider might repeat it in its reason.
+		boolean isCode = message.getEventType() == SmsEventType.ACCOUNT_CODE;
+		return new SmsMessageResponse(message.getId(), message.getEventType(), message.getRecipient(),
+				isCode ? null : message.getText(), message.getStatus(),
+				message.getSentAt() == null ? message.getCreatedAt() : message.getSentAt(),
+				isCode ? null : message.getFailureReason());
 	}
 
 	@Override

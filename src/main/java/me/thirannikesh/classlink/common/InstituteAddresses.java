@@ -14,10 +14,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class InstituteAddresses {
 
+	/** The institute with invented people that DEMO_ENABLED creates. */
+	public static final String DEMO = "demo";
+
 	/** Names needed for the system itself, so no institute may use them. */
 	private static final Set<String> RESERVED = Set.of("www", "api", "app", "mail", "smtp", "imap", "ftp", "admin",
 			"platform", "static", "cdn", "assets", "support", "help", "status", "blog", "docs", "staging",
-			"classlink", "localhost");
+			"classlink", "localhost", DEMO);
 
 	private final String scheme;
 	private final String mainHost;

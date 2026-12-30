@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -34,6 +36,13 @@ public interface SmsMessageRepository extends JpaRepository<SmsMessage, Long> {
 			and m.nextAttemptAt <= :now
 			order by m.priority, m.id""")
 	List<SmsMessage> findReady(Instant now, Limit limit);
+
+	@Query("""
+			select m from SmsMessage m
+			where (:status is null or m.status = :status)
+			and (:mobile is null or m.recipient like concat('%', :mobile, '%'))
+			order by m.id desc""")
+	Page<SmsMessage> search(SmsStatus status, String mobile, Pageable pageable);
 
 	/** Locked, so that the sender does not take a message while its text is changed. */
 	@Lock(LockModeType.PESSIMISTIC_WRITE)

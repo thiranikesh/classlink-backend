@@ -3,9 +3,14 @@ package me.thirannikesh.classlink.service.notification;
 import java.util.Map;
 import java.util.function.Function;
 
+import org.springframework.data.domain.Pageable;
+
+import me.thirannikesh.classlink.dto.response.PageResponse;
+import me.thirannikesh.classlink.dto.response.notification.SmsMessageResponse;
 import me.thirannikesh.classlink.dto.response.notification.SmsUsageResponse;
 import me.thirannikesh.classlink.entity.account.Language;
 import me.thirannikesh.classlink.entity.notification.SmsEventType;
+import me.thirannikesh.classlink.entity.notification.SmsStatus;
 
 public interface SmsService {
 
@@ -24,6 +29,9 @@ public interface SmsService {
 
 	/** Sends waiting messages for every institute. Called by the scheduled job. */
 	void sendWaiting();
+
+	/** Messages of the current institute, newest first. The mobile number may be only a part of one. */
+	PageResponse<SmsMessageResponse> search(SmsStatus status, String mobile, Pageable pageable);
 
 	/** What the current institute has used of its monthly limit. */
 	SmsUsageResponse usage();
