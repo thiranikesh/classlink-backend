@@ -36,10 +36,21 @@ public class FeeRecord extends TenantEntity {
 	@Column(nullable = false, updatable = false)
 	private LocalDate dueDate;
 
+	/** How often parents were told that this fee is late. */
+	@Column(nullable = false)
+	private int reminders;
+
+	private LocalDate remindedOn;
+
 	public FeeRecord(Enrolment enrolment, LocalDate feeMonth, BigDecimal amount, LocalDate dueDate) {
 		this.enrolment = enrolment;
 		this.feeMonth = feeMonth;
 		this.amount = amount;
 		this.dueDate = dueDate;
+	}
+
+	public void remind(LocalDate day) {
+		reminders++;
+		remindedOn = day;
 	}
 }

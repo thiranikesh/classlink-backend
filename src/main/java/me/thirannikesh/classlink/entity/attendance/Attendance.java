@@ -23,12 +23,15 @@ import me.thirannikesh.classlink.entity.account.UserAccount;
 import me.thirannikesh.classlink.entity.classes.ClassSession;
 import me.thirannikesh.classlink.entity.student.Student;
 
-/** One student at one class date: when they arrived, and when they left if they tapped again. */
+/** One student at one class date: when they arrived and left, or why they were not there. */
 @Getter
 @Entity
 @Table(name = "attendance")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Attendance extends TenantEntity {
+
+	/** A class can be entered this long before it starts (ATT-2). */
+	public static final int OPENS_BEFORE_MIN = 60;
 
 	@ManyToOne(fetch = FetchType.LAZY, optional = false)
 	@JoinColumn(name = "session_id", nullable = false, updatable = false)
@@ -42,8 +45,7 @@ public class Attendance extends TenantEntity {
 	@Column(nullable = false, columnDefinition = "varchar(20)")
 	private AttendanceStatus status;
 
-	/** Local time in Sri Lanka, like the times of the class. */
-	@Column(nullable = false)
+	/** Local time in Sri Lanka, like the times of the class. Null for a student who was not there. */
 	@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
 	private LocalDateTime arrivedAt;
 
@@ -52,14 +54,18 @@ public class Attendance extends TenantEntity {
 	@JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
 	private LocalDateTime leftAt;
 
+	/** Null for a student who was not there. */
 	@Enumerated(EnumType.STRING)
-	@Column(nullable = false, columnDefinition = "varchar(20)")
+	@Column(columnDefinition = "varchar(20)")
 	private AttendanceMethod method;
 
-	/** Who was at the door on arrival. */
-	@ManyToOne(fetch = FetchType.LAZY, optional = false)
-	@JoinColumn(name = "marked_by", nullable = false)
+	/** Who was at the door, or who excused the student. Null when the absence was marked by itself. */
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "marked_by")
 	private UserAccount markedBy;
+
+	/** Why the student is excused. */
+	private String reason;
 
 	public Attendance(ClassSession session, Student student) {
 		this.session = session;
@@ -73,5 +79,26 @@ public class Attendance extends TenantEntity {
 		this.status = status;
 		this.method = method;
 		this.markedBy = markedBy;
+		this.reason = null;
+	}
+
+	/** For a student who is absent, excused or not let in. */
+	public void miss(AttendanceStatus status, UserAccount markedBy, String reason) {
+		this.arrivedAt = null;
+		this.leftAt = null;
+		this.method = null;
+		this.status = status;
+		this.markedBy = markedBy;
+		this.reason = reason;
+	}
+
+	/** When a class is moved after a student arrived, the old arrival no longer counts. */
+	public boolean hasArrived() {
+		return arrivedAt != null && !arrivedAt.isBefore(session.getStartsAt().minusMinutes(OPENS_BEFORE_MIN));
+	}
+
+	/** Whether this says something about the class at its present time. */
+	public boolean counts() {
+		return arrivedAt == null || hasArrived();
 	}
 }
