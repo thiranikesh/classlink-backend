@@ -30,7 +30,7 @@ public final class ClassTexts {
 	}
 
 	/** Tue 29 Dec, or 2026-12-29 with the day in Sinhala. */
-	static String date(LocalDate date, Language language) {
+	public static String date(LocalDate date, Language language) {
 		return language == Language.SI ? date + " " + day(date.getDayOfWeek().getValue(), language) : DATE.format(date);
 	}
 
