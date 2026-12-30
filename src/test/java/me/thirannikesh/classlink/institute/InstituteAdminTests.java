@@ -177,6 +177,26 @@ class InstituteAdminTests extends IntegrationTest {
 	}
 
 	@Test
+	void anyoneSeesTheNameAndLogoOfAnActiveInstituteOnly() throws Exception {
+		String page = "/api/v1/public/institutes/" + institute.getCode();
+		mvc.perform(get(page)).andExpect(status().isOk()).andExpect(jsonPath("$.name").value(institute.getName()))
+				.andExpect(jsonPath("$.hasLogo").value(false)).andExpect(jsonPath("$.length()").value(2));
+		mvc.perform(get(page + "/logo")).andExpect(status().isNotFound());
+		uploadLogo(owner, picture("png", 40)).andExpect(status().isNoContent());
+		mvc.perform(get(page.toUpperCase().replace("/API/V1/PUBLIC/INSTITUTES/", "/api/v1/public/institutes/")))
+				.andExpect(jsonPath("$.hasLogo").value(true));
+		mvc.perform(get(page + "/logo")).andExpect(status().isOk());
+		mvc.perform(get("/api/v1/public/institutes/" + instituteWithSettings().getCode() + "/logo"))
+				.andExpect(status().isNotFound());
+
+		jdbc.update("update institute set status = 'SUSPENDED' where id = ?", institute.getId());
+		mvc.perform(get(page)).andExpect(status().isNotFound());
+		mvc.perform(get(page + "/logo")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/v1/public/institutes/nosuchcode")).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("INSTITUTE_NOT_FOUND"));
+	}
+
+	@Test
 	void logoMustBeASmallPicture() throws Exception {
 		uploadLogo(owner, "<svg onload='alert(1)'/>".getBytes()).andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("INVALID_LOGO"));

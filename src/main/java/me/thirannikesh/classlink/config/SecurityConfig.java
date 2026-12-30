@@ -58,6 +58,7 @@ public class SecurityConfig {
 								"/api/v1/auth/logout", "/api/v1/auth/codes", "/api/v1/auth/password",
 								"/api/v1/institute-applications", "/api/v1/institute-applications/codes")
 						.permitAll()
+						.requestMatchers(HttpMethod.GET, PublicRateLimitFilter.PUBLIC_PAGES + "**").permitAll()
 						.requestMatchers("/api/v1/auth/me").authenticated()
 						.requestMatchers("/api/v1/platform/**").hasRole("PLATFORM_ADMIN")
 						.requestMatchers("/api/v1/**").hasAnyRole(INSTITUTE_ROLES)

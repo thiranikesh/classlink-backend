@@ -4,6 +4,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 
 import javax.imageio.ImageIO;
@@ -14,8 +15,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import lombok.RequiredArgsConstructor;
+import me.thirannikesh.classlink.dto.response.institute.InstituteProfileResponse;
 import me.thirannikesh.classlink.entity.audit.AuditAction;
 import me.thirannikesh.classlink.entity.institute.Institute;
+import me.thirannikesh.classlink.entity.institute.InstituteStatus;
 import me.thirannikesh.classlink.exception.BusinessRuleException;
 import me.thirannikesh.classlink.exception.ResourceNotFoundException;
 import me.thirannikesh.classlink.integration.storage.FileStorage;
@@ -38,7 +41,28 @@ public class LogoServiceImpl implements LogoService {
 
 	@Override
 	public Logo get() {
-		String path = institutes.findById(TenantContext.require()).orElseThrow().getLogoPath();
+		return read(institutes.findById(TenantContext.require()).orElseThrow());
+	}
+
+	@Override
+	public InstituteProfileResponse getProfile(String code) {
+		Institute institute = findActive(code);
+		return new InstituteProfileResponse(institute.getName(), institute.getLogoPath() != null);
+	}
+
+	@Override
+	public Logo getPublic(String code) {
+		return read(findActive(code));
+	}
+
+	private Institute findActive(String code) {
+		return institutes.findByCode(code.trim().toLowerCase(Locale.ROOT))
+				.filter(institute -> institute.getStatus() == InstituteStatus.ACTIVE)
+				.orElseThrow(() -> new ResourceNotFoundException("INSTITUTE_NOT_FOUND", "The institute was not found"));
+	}
+
+	private Logo read(Institute institute) {
+		String path = institute.getLogoPath();
 		if (path == null) {
 			throw new ResourceNotFoundException("NO_LOGO", "This institute has no logo");
 		}
