@@ -22,6 +22,10 @@ import me.thirannikesh.classlink.exception.LimitReachedException;
  */
 public class PublicRateLimitFilter extends OncePerRequestFilter {
 
+	/** The login page loads these by itself, so they are counted apart from people's own tries. */
+	public static final String PUBLIC_PAGES = "/api/v1/public/";
+	private static final int PAGES_FOR_EACH_TRY = 5;
+
 	private final int perMinute;
 	private final Clock clock;
 	private final HandlerExceptionResolver errors;
@@ -38,9 +42,13 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
 	protected boolean shouldNotFilter(HttpServletRequest request) {
 		String path = request.getServletPath();
 		// Refresh is left out: it needs a valid cookie, and people at one institute share an address.
-		return !"POST".equals(request.getMethod())
+		return !isPublicPage(request) && (!"POST".equals(request.getMethod())
 				|| !(path.startsWith("/api/v1/institute-applications") || path.equals("/api/v1/auth/login")
-						|| path.equals("/api/v1/auth/codes") || path.equals("/api/v1/auth/password"));
+						|| path.equals("/api/v1/auth/codes") || path.equals("/api/v1/auth/password")));
+	}
+
+	private static boolean isPublicPage(HttpServletRequest request) {
+		return request.getServletPath().startsWith(PUBLIC_PAGES);
 	}
 
 	@Override
@@ -50,7 +58,9 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
 		if (currentMinute.getAndSet(minute) != minute) {
 			counts.clear();
 		}
-		if (counts.merge(request.getRemoteAddr(), 1, Integer::sum) > perMinute) {
+		boolean isPage = isPublicPage(request);
+		int allowed = isPage ? perMinute * PAGES_FOR_EACH_TRY : perMinute;
+		if (counts.merge((isPage ? "page " : "try ") + request.getRemoteAddr(), 1, Integer::sum) > allowed) {
 			errors.resolveException(request, response, null, new LimitReachedException("TOO_MANY_REQUESTS",
 					"Too many tries. Wait a minute and try again", Duration.ofMinutes(1)));
 			return;

@@ -29,8 +29,19 @@ class PublicRateLimitFilterTests {
 		assertThat(call("/api/v1/auth/refresh", "10.0.0.1")).isEqualTo(200);
 	}
 
+	@Test
+	void openingTheLoginPageDoesNotUseUpTheTries() throws Exception {
+		String page = "/api/v1/public/institutes/abc";
+		for (int i = 0; i < 10; i++) {
+			assertThat(call(page, "10.0.0.3")).isEqualTo(200);
+		}
+		assertThat(call(page, "10.0.0.3")).isEqualTo(429);
+		assertThat(call("/api/v1/auth/login", "10.0.0.3")).isEqualTo(200);
+	}
+
 	private int call(String path, String address) throws Exception {
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
+		String method = path.startsWith(PublicRateLimitFilter.PUBLIC_PAGES) ? "GET" : "POST";
+		MockHttpServletRequest request = new MockHttpServletRequest(method, path);
 		request.setServletPath(path);
 		request.setRemoteAddr(address);
 		MockHttpServletResponse response = new MockHttpServletResponse();
