@@ -109,7 +109,7 @@ public class FeeServiceImpl implements FeeService {
 		return new ResourceNotFoundException("FEE_NOT_FOUND", "The fee was not found");
 	}
 
-	static BigDecimal balance(FeeRow row) {
+	public static BigDecimal balance(FeeRow row) {
 		return row.getFee().getAmount().subtract(row.getPaid()).subtract(row.getWaived());
 	}
 

@@ -58,6 +58,9 @@ public interface FeeRecordRepository extends JpaRepository<FeeRecord, Long> {
 	@Query(ROW + FROM + "where f.id in :ids order by f.feeMonth, c.name, f.id")
 	List<FeeRow> findRows(Collection<Long> ids, LocalDate today);
 
+	@Query(ROW + FROM + "where s.id = :studentId and c.id = :classId and f.feeMonth = :month order by f.id")
+	List<FeeRow> findOfMonth(long studentId, long classId, LocalDate month, LocalDate today);
+
 	@Query("""
 			select coalesce(sum(f.amount), 0) from FeeRecord f
 			where f.feeMonth = :month and (:classId is null or f.enrolment.tuitionClass.id = :classId)""")
