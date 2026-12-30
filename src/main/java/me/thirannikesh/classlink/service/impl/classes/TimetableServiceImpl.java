@@ -272,7 +272,7 @@ public class TimetableServiceImpl implements TimetableService {
 
 	/**
 	 * Ends the slot the day before, and gives the first day without it. That is tomorrow when today's class has
-	 * already started. The caller then calls removeIfUnused.
+	 * already started or students have come to it. The caller then calls removeIfUnused.
 	 */
 	private LocalDate stop(TimetableSlot slot, LocalDate requested) {
 		requireNotPast(requested);
@@ -300,13 +300,14 @@ public class TimetableServiceImpl implements TimetableService {
 		}
 	}
 
-	/** A class that has started belongs to the history, so it is never removed (CLS-10). */
+	/** A class that has started, or to which students have come, is never removed (CLS-10). */
 	private LocalDate firstDayToStop(TimetableSlot slot, LocalDate requested) {
 		LocalDateTime now = LocalDates.now(clock);
+		boolean kept = sessions.hasArrivals(slot.getId(), requested);
 		boolean startedToday = requested.equals(now.toLocalDate()) && !slot.getValidFrom().isAfter(requested)
 				&& slot.getDayOfWeek() == requested.getDayOfWeek().getValue()
 				&& !slot.getStartTime().isAfter(now.toLocalTime());
-		return startedToday ? requested.plusDays(1) : requested;
+		return startedToday || kept ? requested.plusDays(1) : requested;
 	}
 
 	private void createSessions(TimetableSlot slot) {

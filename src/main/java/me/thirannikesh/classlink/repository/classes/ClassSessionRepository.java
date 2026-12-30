@@ -67,17 +67,25 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, Long
 			order by s.startsAt, s.id""")
 	List<ClassSession> findForStudent(long studentId, LocalDateTime from, LocalDateTime before);
 
-	/** Cancelled and moved classes stay, because people were already told about them. */
+	@Query("""
+			select count(a) > 0 from Attendance a
+			where a.session.slot.id = :slotId and a.session.plannedDate = :day
+			and a.session.status = me.thirannikesh.classlink.entity.classes.SessionStatus.SCHEDULED""")
+	boolean hasArrivals(long slotId, LocalDate day);
+
+	/** Cancelled and moved classes stay, because people were already told about them. So do those with arrivals. */
 	@Modifying(flushAutomatically = true)
 	@Query("""
 			delete from ClassSession s where s.slot.id = :slotId and s.plannedDate >= :from
-			and s.status = me.thirannikesh.classlink.entity.classes.SessionStatus.SCHEDULED""")
+			and s.status = me.thirannikesh.classlink.entity.classes.SessionStatus.SCHEDULED
+			and not exists (select a.id from Attendance a where a.session = s)""")
 	void deletePlannedFrom(long slotId, LocalDate from);
 
 	/** For a class that closes. */
 	@Modifying(flushAutomatically = true)
 	@Query("""
 			delete from ClassSession s where s.tuitionClass.id = :classId and s.startsAt > :now
-			and s.status <> me.thirannikesh.classlink.entity.classes.SessionStatus.CANCELLED""")
+			and s.status <> me.thirannikesh.classlink.entity.classes.SessionStatus.CANCELLED
+			and not exists (select a.id from Attendance a where a.session = s)""")
 	void deleteUpcoming(long classId, LocalDateTime now);
 }

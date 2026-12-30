@@ -45,6 +45,8 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 	@Query("select s from Student s where s.id = :id")
 	Optional<Student> findLocked(Long id);
 
+	Optional<Student> findByStudentNo(String studentNo);
+
 	Optional<Student> findByUserId(Long userId);
 
 	/** The active children of a parent, found by the parent's login. */

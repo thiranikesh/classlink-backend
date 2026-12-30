@@ -51,6 +51,13 @@ public class InstituteSetting extends TenantEntity {
 	@Column(nullable = false)
 	private boolean paymentSmsEnabled = false;
 
+	/** Tells parents when the student arrives, and whether this month's fee is paid. */
+	@Column(nullable = false)
+	private boolean arrivalSmsEnabled = true;
+
+	@Column(nullable = false)
+	private boolean departureSmsEnabled = true;
+
 	@UpdateTimestamp
 	@Column(nullable = false)
 	private Instant updatedAt;

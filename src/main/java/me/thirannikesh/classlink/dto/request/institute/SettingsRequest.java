@@ -27,6 +27,8 @@ public record SettingsRequest(
 		@NotNull Boolean studentAiEnabled,
 		@NotNull @Min(0) @Max(100) Integer studentAiDailyLimit,
 		@NotNull Boolean paymentSmsEnabled,
+		@NotNull Boolean arrivalSmsEnabled,
+		@NotNull Boolean departureSmsEnabled,
 		@NotEmpty @Size(max = 10) List<@Valid @NotNull Grade> grades) {
 
 	public record Grade(
