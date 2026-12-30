@@ -61,6 +61,17 @@ public interface FeeRecordRepository extends JpaRepository<FeeRecord, Long> {
 	@Query(ROW + FROM + "where s.id = :studentId and c.id = :classId and f.feeMonth = :month order by f.id")
 	List<FeeRow> findOfMonth(long studentId, long classId, LocalDate month, LocalDate today);
 
+	/** Every fee of the student that is late, oldest first. */
+	@Query(ROW + FROM + "where s.id = :studentId and f.dueDate < :today and " + BALANCE
+			+ " > 0 order by f.dueDate, c.name, f.id")
+	List<FeeRow> findOverdue(long studentId, LocalDate today);
+
+	/** Students with a late fee about which parents were not told yet, or not since the given day. */
+	@Query("select st from Student st where st.status = me.thirannikesh.classlink.entity.student.StudentStatus.ACTIVE "
+			+ "and exists (select f.id " + FROM + "where s = st and f.dueDate < :today and f.reminders < :most "
+			+ "and (f.remindedOn is null or f.remindedOn <= :since) and " + BALANCE + " > 0) order by st.id")
+	List<Student> findToRemind(LocalDate today, LocalDate since, int most, Limit limit);
+
 	@Query("""
 			select coalesce(sum(f.amount), 0) from FeeRecord f
 			where f.feeMonth = :month and (:classId is null or f.enrolment.tuitionClass.id = :classId)""")

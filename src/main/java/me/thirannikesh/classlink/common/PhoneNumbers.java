@@ -23,6 +23,11 @@ public final class PhoneNumbers {
 		return check(input, ANY, "INVALID_PHONE", "Enter a Sri Lankan phone number, such as 011 234 5678");
 	}
 
+	/** A stored number as people dial it, such as 0112345678. */
+	public static String local(String number) {
+		return number.startsWith("+94") ? "0" + number.substring(3) : number;
+	}
+
 	/** True when the text could be a mobile number, used to recognise parents' usernames. */
 	public static boolean isMobile(String input) {
 		return MOBILE.matcher(normalise(input)).matches();
